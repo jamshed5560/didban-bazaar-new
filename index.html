@@ -10,7 +10,7 @@
 body{margin:0;background:#0b1220;color:#e8eef8;font-family:Tahoma,Arial,sans-serif}
 header{padding:20px;background:#111c30;border-bottom:1px solid #26364f}
 h1{margin:0;color:#48d6a5;font-size:25px}
-header p{color:#9aabc3;margin:9px 0 0;font-size:13px}
+header p,.note{color:#9aabc3;font-size:12px;line-height:2}
 main{max-width:1100px;margin:auto;padding:18px}
 .section{background:#111c30;border:1px solid #26364f;border-radius:13px;padding:16px;margin-bottom:16px}
 h2{font-size:17px;margin:0 0 15px;color:#48d6a5}
@@ -21,138 +21,268 @@ h2{font-size:17px;margin:0 0 15px;color:#48d6a5}
 .up{color:#48d6a5}.down{color:#ff7185}
 button,select{background:#20344f;color:white;border:1px solid #38516f;padding:9px 13px;border-radius:7px;cursor:pointer;margin:3px}
 button.active{background:#168b70}
-canvas{width:100%;height:260px;display:block;background:#0d1728;border-radius:9px}
+canvas{width:100%;height:280px;display:block;background:#0d1728;border-radius:9px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 table{width:100%;border-collapse:collapse;font-size:13px}
 td,th{padding:12px 7px;text-align:right;border-bottom:1px solid #26364f}
 th{color:#9aabc3}
-input[type=checkbox]{accent-color:#48d6a5}
-.note{font-size:12px;color:#9aabc3;line-height:2}
+.status{padding:10px;border-radius:8px;background:#192840;color:#f5c76b;font-size:12px;line-height:2}
 footer{text-align:center;padding:20px;color:#8293ac;font-size:12px}
 </style>
 </head>
 <body>
 <header>
 <h1>دیدبان بازار</h1>
-<p>پایش بازار ارزهای دیجیتال | نسخه اولیه</p>
+<p>پایش بازار ارزهای دیجیتال | اتصال آزمایشی به Toobit</p>
 </header>
 
 <main>
 <div class="section">
-<h2>نمای کلی بازار</h2>
-<div class="cards">
-<div class="coin"><small>بیت‌کوین BTC</small><div class="price">$67,250</div><span class="up">+2.35%</span></div>
-<div class="coin"><small>اتریوم ETH</small><div class="price">$3,420</div><span class="up">+1.82%</span></div>
-<div class="coin"><small>بایننس BNB</small><div class="price">$610</div><span class="down">-0.65%</span></div>
-<div class="coin"><small>سولانا SOL</small><div class="price">$145</div><span class="up">+3.10%</span></div>
+<h2>وضعیت اتصال</h2>
+<div id="status" class="status">در حال اتصال به صرافی Toobit...</div>
+<p class="note" id="updated">هنوز اطلاعاتی دریافت نشده است.</p>
 </div>
-<p class="note">قیمت‌های بالا صرفاً نمونه هستند و داده زنده بازار نیستند.</p>
+
+<div class="section">
+<h2>قیمت لحظه‌ای بازار</h2>
+<div class="cards">
+<div class="coin">
+<small>بیت‌کوین BTC/USDT</small>
+<div class="price" id="btcPrice">در انتظار...</div>
+<span class="note">منبع: Toobit</span>
+</div>
+<div class="coin">
+<small>اتریوم ETH/USDT</small>
+<div class="price" id="ethPrice">در انتظار...</div>
+<span class="note">منبع: Toobit</span>
+</div>
+</div>
 </div>
 
 <div class="section">
 <div class="row">
 <h2>نمودار کندلی BTC/USDT</h2>
 <div id="frames">
-<button class="active" onclick="setFrame(this,1)">1m</button>
-<button onclick="setFrame(this,2)">5m</button>
-<button onclick="setFrame(this,3)">15m</button>
-<button onclick="setFrame(this,4)">1h</button>
-<button onclick="setFrame(this,5)">4h</button>
-<button onclick="setFrame(this,6)">1D</button>
+<button class="active" data-frame="1m">1m</button>
+<button data-frame="5m">5m</button>
+<button data-frame="15m">15m</button>
+<button data-frame="1h">1h</button>
+<button data-frame="4h">4h</button>
+<button data-frame="1d">1D</button>
 </div>
 </div>
 <canvas id="chart"></canvas>
-<p class="note">نمودار نمایشی و آزمایشی است.</p>
+<p class="note" id="chartStatus">در انتظار دریافت کندل‌های واقعی...</p>
 </div>
 
 <div class="section">
 <h2>واچ‌لیست</h2>
 <table>
-<thead><tr><th>ارز</th><th>قیمت نمونه</th><th>تغییر</th></tr></thead>
+<thead><tr><th>ارز</th><th>قیمت</th><th>منبع</th></tr></thead>
 <tbody>
-<tr><td>BTC/USDT</td><td>67,250</td><td class="up">+2.35%</td></tr>
-<tr><td>ETH/USDT</td><td>3,420</td><td class="up">+1.82%</td></tr>
-<tr><td>BNB/USDT</td><td>610</td><td class="down">-0.65%</td></tr>
-<tr><td>SOL/USDT</td><td>145</td><td class="up">+3.10%</td></tr>
+<tr><td>BTC/USDT</td><td id="btcTable">-</td><td>Toobit</td></tr>
+<tr><td>ETH/USDT</td><td id="ethTable">-</td><td>Toobit</td></tr>
 </tbody>
 </table>
 </div>
 
 <div class="section">
-<h2>تنظیمات میانگین متحرک (MA)</h2>
-<p class="note">انتخاب نوع و دوره میانگین متحرک:</p>
-<div class="row">
-<label>نوع:
-<select id="maType"><option>SMA</option><option>EMA</option></select>
-</label>
-<label>دوره:
-<select id="maPeriod">
-<option>20</option><option>50</option><option>100</option><option>200</option>
-</select>
-</label>
-</div>
-<div style="margin-top:15px;line-height:2.5">
-<label><input type="checkbox"> SMA/EMA 20</label><br>
-<label><input type="checkbox"> SMA/EMA 50</label><br>
-<label><input type="checkbox"> SMA/EMA 100</label><br>
-<label><input type="checkbox"> SMA/EMA 200</label>
-</div>
-<p class="note">تنظیمات فعلاً نمایشی هستند و هنوز محاسبات اندیکاتورها فعال نشده‌اند.</p>
-</div>
-
-<div class="section">
-<h2>اندیکاتورها و تحلیل</h2>
+<h2>مرحله‌های بعدی توسعه</h2>
 <div class="cards">
-<div class="coin">RSI<br><span class="note">در مرحله پیاده‌سازی</span></div>
-<div class="coin">CRSI<br><span class="note">در مرحله پیاده‌سازی</span></div>
-<div class="coin">Stoch RSI<br><span class="note">در مرحله پیاده‌سازی</span></div>
-<div class="coin">حمایت و مقاومت<br><span class="note">در مرحله پیاده‌سازی</span></div>
+<div class="coin">RSI<br><span class="note">در انتظار پیاده‌سازی</span></div>
+<div class="coin">CRSI<br><span class="note">در انتظار پیاده‌سازی</span></div>
+<div class="coin">Stoch RSI<br><span class="note">در انتظار پیاده‌سازی</span></div>
+<div class="coin">میانگین متحرک MA<br><span class="note">در انتظار پیاده‌سازی</span></div>
 </div>
 </div>
 </main>
 
-<footer>دیدبان بازار | نسخه اولیه مستقل</footer>
+<footer>دیدبان بازار | نسخه آزمایشی اتصال به Toobit</footer>
 
 <script>
-const canvas=document.getElementById("chart");
-const ctx=canvas.getContext("2d");
-let frame=1;
+const API = "https://api.toobit.com";
+let currentInterval = "1m";
+let candles = [];
 
-function drawChart(){
- const w=canvas.width=canvas.clientWidth*devicePixelRatio;
- const h=canvas.height=260*devicePixelRatio;
- ctx.clearRect(0,0,w,h);
+const statusBox = document.getElementById("status");
+const chartStatus = document.getElementById("chartStatus");
+
+function setStatus(message, ok=false) {
+ statusBox.textContent = message;
+ statusBox.style.color = ok ? "#48d6a5" : "#f5c76b";
+}
+
+function formatPrice(value) {
+ return Number(value).toLocaleString("en-US", {
+  maximumFractionDigits: 8
+ });
+}
+
+async function getJSON(path) {
+ const response = await fetch(API + path);
+ if (!response.ok) throw new Error("HTTP " + response.status);
+ return await response.json();
+}
+
+async function loadPrices() {
+ try {
+  const symbols = ["BTCUSDT","ETHUSDT"];
+
+  for (const symbol of symbols) {
+   const data = await getJSON(
+    "/quote/v1/ticker/price?symbol=" + symbol
+   );
+
+   const item = Array.isArray(data)
+    ? data.find(x => x.s === symbol) || data[0]
+    : data;
+
+   if (!item || !item.p) {
+    throw new Error("قیمت " + symbol + " دریافت نشد");
+   }
+
+   const price = formatPrice(item.p);
+
+   if (symbol === "BTCUSDT") {
+    document.getElementById("btcPrice").textContent = "$" + price;
+    document.getElementById("btcTable").textContent = price;
+   } else {
+    document.getElementById("ethPrice").textContent = "$" + price;
+    document.getElementById("ethTable").textContent = price;
+   }
+  }
+
+  document.getElementById("updated").textContent =
+   "آخرین دریافت اطلاعات: " + new Date().toLocaleString();
+
+  setStatus("اتصال قیمت به Toobit موفق بود.", true);
+ } catch(error) {
+  setStatus("خطا در دریافت قیمت: " + error.message);
+ }
+}
+
+async function loadCandles() {
+ try {
+  chartStatus.textContent = "در حال دریافت کندل از Toobit...";
+
+  const query = new URLSearchParams({
+   symbol: "BTCUSDT",
+   interval: currentInterval,
+   limit: "100"
+  });
+
+  const data = await getJSON(
+   "/quote/v1/klines?" + query.toString()
+  );
+
+  if (!Array.isArray(data) || data.length === 0) {
+   throw new Error("داده کندل خالی است");
+  }
+
+  candles = data.map(c => ({
+   time:Number(c[0]),
+   open:Number(c[1]),
+   high:Number(c[2]),
+   low:Number(c[3]),
+   close:Number(c[4])
+  }));
+
+  drawChart();
+  chartStatus.textContent =
+   candles.length + " کندل واقعی BTC/USDT از Toobit دریافت شد.";
+
+ } catch(error) {
+  chartStatus.textContent =
+   "خطا در دریافت نمودار: " + error.message;
+ }
+}
+
+function drawChart() {
+ const canvas = document.getElementById("chart");
+ const ratio = window.devicePixelRatio || 1;
+ const width = canvas.clientWidth;
+ const height = 280;
+
+ canvas.width = width * ratio;
+ canvas.height = height * ratio;
+
+ const ctx = canvas.getContext("2d");
+ ctx.setTransform(ratio,0,0,ratio,0,0);
+ ctx.clearRect(0,0,width,height);
+
+ if (!candles.length) return;
+
+ const pad = 15;
+ const chartWidth = width - 2*pad;
+ const chartHeight = height - 2*pad;
+
+ const highest = Math.max(...candles.map(c=>c.high));
+ const lowest = Math.min(...candles.map(c=>c.low));
+ const range = highest-lowest || 1;
+
+ function y(price) {
+  return pad + (highest-price)/range*chartHeight;
+ }
+
  ctx.strokeStyle="#26364f";
  ctx.lineWidth=1;
- for(let i=1;i<6;i++){
-  let y=h*i/6;
-  ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();
+
+ for(let i=1;i<5;i++){
+  const yy=pad+chartHeight*i/5;
+  ctx.beginPath();
+  ctx.moveTo(pad,yy);
+  ctx.lineTo(width-pad,yy);
+  ctx.stroke();
  }
- let price=130*devicePixelRatio;
- const count=38;
- const gap=w/count;
- for(let i=0;i<count;i++){
-  let change=(Math.random()-.47)*24*devicePixelRatio;
-  let open=price;
-  let close=price+change;
-  let high=Math.max(open,close)+Math.random()*12*devicePixelRatio;
-  let low=Math.min(open,close)-Math.random()*12*devicePixelRatio;
-  let x=i*gap+gap/2;
-  ctx.strokeStyle=close>=open?"#48d6a5":"#ff7185";
-  ctx.fillStyle=ctx.strokeStyle;
-  ctx.beginPath();ctx.moveTo(x,high);ctx.lineTo(x,low);ctx.stroke();
-  ctx.fillRect(x-gap*.28,Math.min(open,close),gap*.56,Math.max(2,Math.abs(close-open)));
-  price=close;
- }
+
+ const gap=chartWidth/candles.length;
+ const bodyWidth=Math.max(2,gap*.58);
+
+ candles.forEach((c,i)=>{
+  const x=pad+i*gap+gap/2;
+  const color=c.close>=c.open?"#48d6a5":"#ff7185";
+
+  ctx.strokeStyle=color;
+  ctx.fillStyle=color;
+
+  ctx.beginPath();
+  ctx.moveTo(x,y(c.high));
+  ctx.lineTo(x,y(c.low));
+  ctx.stroke();
+
+  const top=y(Math.max(c.open,c.close));
+  const bottom=y(Math.min(c.open,c.close));
+
+  ctx.fillRect(
+   x-bodyWidth/2,
+   top,
+   bodyWidth,
+   Math.max(1,bottom-top)
+  );
+ });
 }
-function setFrame(btn,n){
- frame=n;
- document.querySelectorAll("#frames button").forEach(b=>b.classList.remove("active"));
- btn.classList.add("active");
- drawChart();
-}
+
+document.querySelectorAll("#frames button").forEach(button=>{
+ button.addEventListener("click",()=>{
+  document.querySelectorAll("#frames button")
+   .forEach(b=>b.classList.remove("active"));
+
+  button.classList.add("active");
+  currentInterval=button.dataset.frame;
+  loadCandles();
+ });
+});
+
 window.addEventListener("resize",drawChart);
-drawChart();
+
+async function start() {
+ await loadPrices();
+ await loadCandles();
+
+ setInterval(loadPrices,15000);
+}
+
+start();
 </script>
 </body>
 </html>
