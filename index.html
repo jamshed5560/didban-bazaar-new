@@ -1,0 +1,158 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>دیدبان بازار</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1220;color:#e8eef8;font-family:Tahoma,Arial,sans-serif}
+header{padding:20px;background:#111c30;border-bottom:1px solid #26364f}
+h1{margin:0;color:#48d6a5;font-size:25px}
+header p{color:#9aabc3;margin:9px 0 0;font-size:13px}
+main{max-width:1100px;margin:auto;padding:18px}
+.section{background:#111c30;border:1px solid #26364f;border-radius:13px;padding:16px;margin-bottom:16px}
+h2{font-size:17px;margin:0 0 15px;color:#48d6a5}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}
+.coin{background:#192840;padding:14px;border-radius:10px}
+.coin small{color:#9aabc3}
+.price{font-size:19px;font-weight:bold;margin:12px 0}
+.up{color:#48d6a5}.down{color:#ff7185}
+button,select{background:#20344f;color:white;border:1px solid #38516f;padding:9px 13px;border-radius:7px;cursor:pointer;margin:3px}
+button.active{background:#168b70}
+canvas{width:100%;height:260px;display:block;background:#0d1728;border-radius:9px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:12px 7px;text-align:right;border-bottom:1px solid #26364f}
+th{color:#9aabc3}
+input[type=checkbox]{accent-color:#48d6a5}
+.note{font-size:12px;color:#9aabc3;line-height:2}
+footer{text-align:center;padding:20px;color:#8293ac;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+<h1>دیدبان بازار</h1>
+<p>پایش بازار ارزهای دیجیتال | نسخه اولیه</p>
+</header>
+
+<main>
+<div class="section">
+<h2>نمای کلی بازار</h2>
+<div class="cards">
+<div class="coin"><small>بیت‌کوین BTC</small><div class="price">$67,250</div><span class="up">+2.35%</span></div>
+<div class="coin"><small>اتریوم ETH</small><div class="price">$3,420</div><span class="up">+1.82%</span></div>
+<div class="coin"><small>بایننس BNB</small><div class="price">$610</div><span class="down">-0.65%</span></div>
+<div class="coin"><small>سولانا SOL</small><div class="price">$145</div><span class="up">+3.10%</span></div>
+</div>
+<p class="note">قیمت‌های بالا صرفاً نمونه هستند و داده زنده بازار نیستند.</p>
+</div>
+
+<div class="section">
+<div class="row">
+<h2>نمودار کندلی BTC/USDT</h2>
+<div id="frames">
+<button class="active" onclick="setFrame(this,1)">1m</button>
+<button onclick="setFrame(this,2)">5m</button>
+<button onclick="setFrame(this,3)">15m</button>
+<button onclick="setFrame(this,4)">1h</button>
+<button onclick="setFrame(this,5)">4h</button>
+<button onclick="setFrame(this,6)">1D</button>
+</div>
+</div>
+<canvas id="chart"></canvas>
+<p class="note">نمودار نمایشی و آزمایشی است.</p>
+</div>
+
+<div class="section">
+<h2>واچ‌لیست</h2>
+<table>
+<thead><tr><th>ارز</th><th>قیمت نمونه</th><th>تغییر</th></tr></thead>
+<tbody>
+<tr><td>BTC/USDT</td><td>67,250</td><td class="up">+2.35%</td></tr>
+<tr><td>ETH/USDT</td><td>3,420</td><td class="up">+1.82%</td></tr>
+<tr><td>BNB/USDT</td><td>610</td><td class="down">-0.65%</td></tr>
+<tr><td>SOL/USDT</td><td>145</td><td class="up">+3.10%</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="section">
+<h2>تنظیمات میانگین متحرک (MA)</h2>
+<p class="note">انتخاب نوع و دوره میانگین متحرک:</p>
+<div class="row">
+<label>نوع:
+<select id="maType"><option>SMA</option><option>EMA</option></select>
+</label>
+<label>دوره:
+<select id="maPeriod">
+<option>20</option><option>50</option><option>100</option><option>200</option>
+</select>
+</label>
+</div>
+<div style="margin-top:15px;line-height:2.5">
+<label><input type="checkbox"> SMA/EMA 20</label><br>
+<label><input type="checkbox"> SMA/EMA 50</label><br>
+<label><input type="checkbox"> SMA/EMA 100</label><br>
+<label><input type="checkbox"> SMA/EMA 200</label>
+</div>
+<p class="note">تنظیمات فعلاً نمایشی هستند و هنوز محاسبات اندیکاتورها فعال نشده‌اند.</p>
+</div>
+
+<div class="section">
+<h2>اندیکاتورها و تحلیل</h2>
+<div class="cards">
+<div class="coin">RSI<br><span class="note">در مرحله پیاده‌سازی</span></div>
+<div class="coin">CRSI<br><span class="note">در مرحله پیاده‌سازی</span></div>
+<div class="coin">Stoch RSI<br><span class="note">در مرحله پیاده‌سازی</span></div>
+<div class="coin">حمایت و مقاومت<br><span class="note">در مرحله پیاده‌سازی</span></div>
+</div>
+</div>
+</main>
+
+<footer>دیدبان بازار | نسخه اولیه مستقل</footer>
+
+<script>
+const canvas=document.getElementById("chart");
+const ctx=canvas.getContext("2d");
+let frame=1;
+
+function drawChart(){
+ const w=canvas.width=canvas.clientWidth*devicePixelRatio;
+ const h=canvas.height=260*devicePixelRatio;
+ ctx.clearRect(0,0,w,h);
+ ctx.strokeStyle="#26364f";
+ ctx.lineWidth=1;
+ for(let i=1;i<6;i++){
+  let y=h*i/6;
+  ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();
+ }
+ let price=130*devicePixelRatio;
+ const count=38;
+ const gap=w/count;
+ for(let i=0;i<count;i++){
+  let change=(Math.random()-.47)*24*devicePixelRatio;
+  let open=price;
+  let close=price+change;
+  let high=Math.max(open,close)+Math.random()*12*devicePixelRatio;
+  let low=Math.min(open,close)-Math.random()*12*devicePixelRatio;
+  let x=i*gap+gap/2;
+  ctx.strokeStyle=close>=open?"#48d6a5":"#ff7185";
+  ctx.fillStyle=ctx.strokeStyle;
+  ctx.beginPath();ctx.moveTo(x,high);ctx.lineTo(x,low);ctx.stroke();
+  ctx.fillRect(x-gap*.28,Math.min(open,close),gap*.56,Math.max(2,Math.abs(close-open)));
+  price=close;
+ }
+}
+function setFrame(btn,n){
+ frame=n;
+ document.querySelectorAll("#frames button").forEach(b=>b.classList.remove("active"));
+ btn.classList.add("active");
+ drawChart();
+}
+window.addEventListener("resize",drawChart);
+drawChart();
+</script>
+</body>
+</html>
