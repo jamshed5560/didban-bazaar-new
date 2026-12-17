@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>دیدبان بازار</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1220;color:#e8eef8;font-family:Tahoma,Arial,sans-serif}
+header{padding:20px;background:#111c30;border-bottom:1px solid #26364f}
+h1{margin:0;color:#48d6a5;font-size:25px}
+header p,.note{color:#9aabc3;font-size:12px;line-height:2}
+main{max-width:1100px;margin:auto;padding:18px}
+.section{background:#111c30;border:1px solid #26364f;border-radius:13px;padding:16px;margin-bottom:16px}
+h2{font-size:17px;margin:0 0 15px;color:#48d6a5}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}
+.coin{background:#192840;padding:14px;border-radius:10px}
+.coin small{color:#9aabc3}
+.price{font-size:19px;font-weight:bold;margin:12px 0;direction:ltr;text-align:right}
+.up{color:#48d6a5}.down{color:#ff7185}
+button,select{background:#20344f;color:white;border:1px solid #38516f;padding:9px 13px;border-radius:7px;cursor:pointer;margin:3px}
+button.active{background:#168b70}
+canvas{width:100%;height:300px;display:block;background:#0d1728;border-radius:9px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:12px 7px;text-align:right;border-bottom:1px solid #26364f}
+th{color:#9aabc3}
+.status{padding:10px;border-radius:8px;background:#192840;color:#f5c76b;font-size:12px;line-height:2}
+footer{text-align:center;padding:20px;color:#8293ac;font-size:12px}
+@media(max-width:600px){main{padding:10px}header{padding:15px}canvas{height:250px}}
+</style>
+</head>
+<body>
+<header>
+<h1>دیدبان بازار</h1>
+<p>پایش بازار ارزهای دیجیتال | منبع داده: Ourbit</p>
+</header>
+<main>
+<div class="section">
+<h2>وضعیت اتصال زنده</h2>
+<div id="status" class="status">در حال آماده‌سازی اتصال به Ourbit...</div>
+<p class="note" id="updated">هنوز اطلاعاتی دریافت نشده است.</p>
+</div>
+
+<div class="section">
+<h2>قیمت لحظه‌ای بازار</h2>
+<div class="cards">
+<div class="coin">
+<small>بیت‌کوین BTC/USDT</small>
+<div class="price" id="btcPrice">در انتظار...</div>
+<span class="note">منبع: Ourbit WebSocket</span>
+</div>
+<div class="coin">
+<small>اتریوم ETH/USDT</small>
+<div class="price" id="ethPrice">در انتظار...</div>
+<span class="note">منبع: Ourbit REST API</span>
+</div>
+</div>
+</div>
+
+<div class="section">
+<div class="row">
+<h2>نمودار کندلی BTC/USDT</h2>
+<div id="frames">
+<button class="active" data-frame="1m">1m</button>
+<button data-frame="5m">5m</button>
+<button data-frame="15m">15m</button>
+<button data-frame="30m">30m</button>
+<button data-frame="1h">1h</button>
+<button data-frame="4h">4h</button>
+<button data-frame="1d">1D</button>
+</div>
+</div>
+<canvas id="chart"></canvas>
+<p class="note" id="chartStatus">در انتظار دریافت تاریخچه کندل‌ها...</p>
+</div>
+
+<div class="section">
+<h2>واچ‌لیست</h2>
+<table>
+<thead><tr><th>ارز</th><th>قیمت</th><th>منبع</th></tr></thead>
+<tbody>
+<tr><td>BTC/USDT</td><td id="btcTable">-</td><td>Ourbit</td></tr>
+<tr><td>ETH/USDT</td><td id="ethTable">-</td><td>Ourbit</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="section">
+<h2>مرحله‌های بعدی توسعه</h2>
+<div class="cards">
+<div class="coin">RSI<br><span class="note">در انتظار پیاده‌سازی</span></div>
+<div class="coin">MACD<br><span class="note">در انتظار پیاده‌سازی</span></div>
+<div class="coin">Stoch RSI<br><span class="note">در انتظار پیاده‌سازی</span></div>
+<div class="coin">میانگین متحرک MA<br><span class="note">در انتظار پیاده‌سازی</span></div>
+</div>
+</div>
+</main>
+<footer>دیدبان بازار | نسخه آزمایشی اتصال زنده به Ourbit</footer>
+
+<script>
+"use strict";
+const REST_API = "https://api.ourbit.com";
+const WS_URL = "wss://wbs.ourbit.com/ws";
+const WS_INTERVALS = {
+  "1m":"Min1", "5m":"Min5", "15m":"Min15", "30m":"Min30",
+  "1h":"Min60", "4h":"Hour4", "1d":"Day1"
+};
+
+let currentInterval = "1m";
+let candles = [];
+let socket = null;
+let reconnectTimer = null;
+let pingTimer = null;
+let reconnectDelay = 3000;
+let manuallyClosed = false;
+let activeSocketInterval = null;
+
+const statusBox = document.getElementById("status");
+const chartStatus = document.getElementById("chartStatus");
+
+function setStatus(message, ok=false) {
+  statusBox.textContent = message;
+  statusBox.style.color = ok ? "#48d6a5" : "#f5c76b";
+}
+function formatPrice(value) {
+  return Number(value).toLocaleString("en-US", {maximumFractionDigits:8});
+}
+async function getJSON(path) {
+  const response = await fetch(REST_API + path, {cache:"no-store"});
+  if (!response.ok) throw new Error("HTTP " + response.status);
+  return await response.json();
+}
+
+async function loadEthPrice() {
+  try {
+    const data = await getJSON("/api/v3/ticker/price?symbol=ETHUSDT");
+    if (!data || !data.price) throw new Error("قیمت ETH دریافت نشد");
+    const price = formatPrice(data.price);
+    document.getElementById("ethPrice").textContent = "$" + price;
+    document.getElementById("ethTable").textContent = price;
+  } catch(error) {
+    document.getElementById("ethPrice").textContent = "دریافت نشد";
+    console.warn("ETH price:", error);
+  }
+}
+
+async function loadCandles() {
+  try {
+    chartStatus.textContent = "در حال دریافت تاریخچه کندل از Ourbit...";
+    const query = new URLSearchParams({
+      symbol:"BTCUSDT", interval:currentInterval, limit:"100"
+    });
+    const data = await getJSON("/api/v3/klines?" + query.toString());
+    if (!Array.isArray(data) || data.length === 0) {
+      throw new Error("داده کندل خالی است");
+    }
+    candles = data.map(c => ({
+      time:Math.floor(Number(c[0])/1000),
+      open:Number(c[1]), high:Number(c[2]), low:Number(c[3]),
+      close:Number(c[4]), volume:Number(c[5] || 0)
+    }));
+    drawChart();
+    chartStatus.textContent =
+      candles.length + " کندل تاریخی واقعی دریافت شد؛ منتظر به‌روزرسانی زنده...";
+  } catch(error) {
+    chartStatus.textContent = "خطا در دریافت تاریخچه: " + error.message;
+    console.error(error);
+  }
+}
+
+function updateLiveCandle(k) {
+  const candle = {
+    time:Number(k.t), open:Number(k.o), high:Number(k.h),
+    low:Number(k.l), close:Number(k.c), volume:Number(k.v || 0)
+  };
+  if (!Number.isFinite(candle.time) || !Number.isFinite(candle.close)) return;
+
+  const last = candles[candles.length - 1];
+  if (last && last.time === candle.time) {
+    candles[candles.length - 1] = candle;
+  } else if (!last || candle.time > last.time) {
+    candles.push(candle);
+    if (candles.length > 150) candles.shift();
+  } else {
+    const index = candles.findIndex(item => item.time === candle.time);
+    if (index >= 0) candles[index] = candle;
+  }
+
+  const price = formatPrice(candle.close);
+  document.getElementById("btcPrice").textContent = "$" + price;
+  document.getElementById("btcTable").textContent = price;
+  document.getElementById("updated").textContent =
+    "آخرین به‌روزرسانی زنده: " + new Date().toLocaleString();
+  chartStatus.textContent =
+    candles.length + " کندل BTC/USDT | آخرین کندل به‌صورت زنده به‌روزرسانی می‌شود.";
+  drawChart();
+}
+
+function stopTimers() {
+  if (pingTimer) clearInterval(pingTimer);
+  if (reconnectTimer) clearTimeout(reconnectTimer);
+  pingTimer = null;
+  reconnectTimer = null;
+}
+function closeSocket() {
+  stopTimers();
+  if (socket) {
+    const old = socket;
+    socket = null;
+    try { old.close(); } catch(e) {}
+  }
+}
+function connectWebSocket() {
+  closeSocket();
+  manuallyClosed = false;
+  activeSocketInterval = currentInterval;
+  setStatus("در حال اتصال به WebSocket اوربیت...");
+  try {
+    const ws = new WebSocket(WS_URL);
+    socket = ws;
+
+    ws.onopen = () => {
+      if (socket !== ws) return;
+      reconnectDelay = 3000;
+      const channel = "spot@public.kline.v3.api@BTCUSDT@" +
+        WS_INTERVALS[activeSocketInterval];
+      ws.send(JSON.stringify({
+        method:"SUBSCRIPTION", params:[channel], id:1
+      }));
+      setStatus("اتصال برقرار شد؛ درخواست دریافت کندل ارسال شد.", true);
+
+      pingTimer = setInterval(() => {
+        if (socket === ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({method:"PING"}));
+        }
+      }, 25000);
+    };
+
+    ws.onmessage = event => {
+      if (socket !== ws) return;
+      try {
+        const msg = JSON.parse(event.data);
+        if (msg && msg.msg === "PONG") {
+          setStatus("متصل؛ پاسخ PONG دریافت شد و داده زنده فعال است.", true);
+          return;
+        }
+        if (msg && msg.code === 0 && typeof msg.msg === "string") {
+          setStatus("اشتراک کندل " + activeSocketInterval + " تأیید شد.", true);
+          return;
+        }
+        if (msg && msg.d && msg.d.k) {
+          updateLiveCandle(msg.d.k);
+          setStatus("متصل و در حال دریافت کندل زنده BTC/USDT.", true);
+        }
+      } catch(error) {
+        console.warn("پیام نامعتبر WebSocket:", error);
+      }
+    };
+
+    ws.onerror = () => {
+      if (socket === ws) setStatus("خطا در ارتباط WebSocket با Ourbit.");
+    };
+
+    ws.onclose = event => {
+      if (socket !== ws) return;
+      socket = null;
+      stopTimers();
+      setStatus("اتصال قطع شد؛ تلاش مجدد به‌زودی انجام می‌شود. کد: " + event.code);
+      if (!manuallyClosed) {
+        reconnectTimer = setTimeout(() => {
+          if (!manuallyClosed) connectWebSocket();
+        }, reconnectDelay);
+        reconnectDelay = Math.min(reconnectDelay * 2, 30000);
+      }
+    };
+  } catch(error) {
+    setStatus("ساخت اتصال ناموفق بود: " + error.message);
+  }
+}
+
+function drawChart() {
+  const canvas = document.getElementById("chart");
+  const ratio = window.devicePixelRatio || 1;
+  const width = canvas.clientWidth || 600;
+  const height = canvas.clientHeight || 300;
+  canvas.width = width * ratio;
+  canvas.height = height * ratio;
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+  ctx.clearRect(0,0,width,height);
+  if (!candles.length) return;
+
+  const pad = 18;
+  const chartWidth = width - 2*pad;
+  const chartHeight = height - 2*pad;
+  const highest = Math.max(...candles.map(c=>c.high));
+  const lowest = Math.min(...candles.map(c=>c.low));
+  const range = highest-lowest || 1;
+  const y = price => pad + (highest-price)/range*chartHeight;
+
+  ctx.strokeStyle="#26364f";
+  ctx.lineWidth=1;
+  for(let i=1;i<5;i++){
+    const yy=pad+chartHeight*i/5;
+    ctx.beginPath(); ctx.moveTo(pad,yy); ctx.lineTo(width-pad,yy); ctx.stroke();
+  }
+  const gap=chartWidth/candles.length;
+  const bodyWidth=Math.max(2,Math.min(12,gap*.58));
+  candles.forEach((c,i)=>{
+    const x=pad+i*gap+gap/2;
+    const color=c.close>=c.open?"#48d6a5":"#ff7185";
+    ctx.strokeStyle=color; ctx.fillStyle=color;
+    ctx.beginPath(); ctx.moveTo(x,y(c.high)); ctx.lineTo(x,y(c.low)); ctx.stroke();
+    const top=y(Math.max(c.open,c.close));
+    const bottom=y(Math.min(c.open,c.close));
+    ctx.fillRect(x-bodyWidth/2,top,bodyWidth,Math.max(1,bottom-top));
+  });
+}
+
+document.querySelectorAll("#frames button").forEach(button=>{
+  button.addEventListener("click", async ()=>{
+    document.querySelectorAll("#frames button").forEach(b=>b.classList.remove("active"));
+    button.classList.add("active");
+    currentInterval=button.dataset.frame;
+    await loadCandles();
+    connectWebSocket();
+  });
+});
+window.addEventListener("resize",drawChart);
+window.addEventListener("beforeunload",()=>{
+  manuallyClosed=true;
+  closeSocket();
+});
+
+async function start() {
+  await loadCandles();
+  await loadEthPrice();
+  connectWebSocket();
+  setInterval(loadEthPrice,30000);
+}
+start();
+</script>
+</body>
+</html>
