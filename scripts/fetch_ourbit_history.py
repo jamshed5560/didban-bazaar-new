@@ -1,29 +1,81 @@
 
-
 #!/usr/bin/env python3
-"""Fetch and merge public Ourbit Spot market history."""
+"""Fetch and merge all active Ourbit Spot USDT market history."""
 
 import json
 import os
 import sys
+import time
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-SYMBOLS = os.environ.get(
-    "OURBIT_SYMBOLS",
-    os.environ.get("OURBIT_SYMBOL", "BTCUSDT,ETHUSDT")
-)
-
-SYMBOLS = list(dict.fromkeys(
-    s.strip().upper() for s in SYMBOLS.split(",") if s.strip()
-))
-
+BASE_URL = "https://api.ourbit.com"
 INTERVAL = os.environ.get("OURBIT_INTERVAL", "1m")
 LIMIT = min(max(int(os.environ.get("OURBIT_LIMIT", "1000")), 1), 1000)
+DELAY = max(float(os.environ.get("OURBIT_DELAY", "0.2")), 0.0)
 
-BASE_URL = "https://api.ourbit.com/api/v3/klines"
+
+def get_json(url):
+    request = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "DidbanBazaar-HistoryBot/3.0",
+            "Accept": "application/json"
+        }
+    )
+
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+def discover_symbols():
+    print("Discovering Ourbit Spot markets...")
+
+    data = get_json(BASE_URL + "/api/v3/exchangeInfo")
+
+    if not isinstance(data, dict):
+        raise ValueError("Invalid exchangeInfo response")
+
+    raw_symbols = data.get("symbols")
+
+    if isinstance(raw_symbols, dict):
+        raw_symbols = [raw_symbols]
+
+    if not isinstance(raw_symbols, list):
+        raise ValueError("Cannot find symbols list in exchangeInfo")
+
+    symbols = []
+
+    for item in raw_symbols:
+        if not isinstance(item, dict):
+            continue
+
+        symbol = str(item.get("symbol", "")).upper()
+        status = str(item.get("status", "")).upper()
+        quote = str(item.get("quoteAsset", "")).upper()
+        permissions = item.get("permissions")
+
+        if not symbol.endswith("USDT"):
+            continue
+
+        if quote != "USDT" or status != "ENABLED":
+            continue
+
+        if isinstance(permissions, list) and permissions:
+            if "SPOT" not in permissions:
+                continue
+
+        symbols.append(symbol)
+
+    symbols = sorted(set(symbols))
+
+    if not symbols:
+        raise ValueError("No active USDT Spot symbols found")
+
+    print("Discovered {} active USDT Spot pairs".format(len(symbols)))
+    return symbols
 
 
 def fetch_candles(symbol):
@@ -33,28 +85,19 @@ def fetch_candles(symbol):
         "limit": LIMIT
     })
 
-    request = urllib.request.Request(
-        BASE_URL + "?" + params,
-        headers={
-            "User-Agent": "DidbanBazaar-HistoryBot/2.0",
-            "Accept": "application/json"
-        }
-    )
+    data = get_json(BASE_URL + "/api/v3/klines?" + params)
 
-    with urllib.request.urlopen(request, timeout=30) as response:
-        raw = json.loads(response.read().decode("utf-8"))
-
-    if not isinstance(raw, list) or not raw:
-        raise ValueError("Unexpected or empty API response")
+    if not isinstance(data, list) or not data:
+        raise ValueError("Empty or invalid candle response")
 
     candles = []
 
-    for row in raw:
+    for row in data:
         if not isinstance(row, list) or len(row) < 6:
             continue
 
         try:
-            candle = {
+            candles.append({
                 "time": int(row[0]),
                 "open": float(row[1]),
                 "high": float(row[2]),
@@ -63,10 +106,7 @@ def fetch_candles(symbol):
                 "volume": float(row[5]),
                 "closeTime": int(row[6]) if len(row) > 6 else None,
                 "quoteVolume": float(row[7]) if len(row) > 7 else None
-            }
-
-            candles.append(candle)
-
+            })
         except (TypeError, ValueError, OverflowError):
             continue
 
@@ -80,21 +120,16 @@ def load_old_candles(path):
     if not path.exists():
         return []
 
-    try:
-        with path.open("r", encoding="utf-8") as file:
-            old_data = json.load(file)
-    except Exception as exc:
-        raise ValueError(
-            "Cannot read existing history file: " + str(exc)
-        )
+    with path.open("r", encoding="utf-8") as file:
+        old_data = json.load(file)
 
     if not isinstance(old_data, dict):
-        raise ValueError("Existing history has invalid format")
+        raise ValueError("Invalid existing history file")
 
     old_candles = old_data.get("candles", [])
 
     if not isinstance(old_candles, list):
-        raise ValueError("Existing candles data is invalid")
+        raise ValueError("Invalid existing candles")
 
     valid = []
 
@@ -129,9 +164,7 @@ def save_history(symbol, new_candles):
     for candle in old_candles + new_candles:
         merged[candle["time"]] = candle
 
-    candles = [
-        merged[key] for key in sorted(merged)
-    ]
+    candles = [merged[key] for key in sorted(merged)]
 
     payload = {
         "source": "Ourbit Spot API v3",
@@ -158,25 +191,46 @@ def save_history(symbol, new_candles):
     temporary.replace(output)
 
     print("Saved {} candles to {}".format(len(candles), output))
-    print("New candles received: {}".format(len(new_candles)))
-    print("First candle: {}".format(candles[0]["time"]))
-    print("Last candle: {}".format(candles[-1]["time"]))
 
 
 def main():
-    if not SYMBOLS:
-        raise ValueError("No symbols configured")
+    symbols = discover_symbols()
 
-    for symbol in SYMBOLS:
-        print("Fetching {} {}".format(symbol, INTERVAL))
+    successful = 0
+    failed = []
 
-        new_candles = fetch_candles(symbol)
-        save_history(symbol, new_candles)
+    for index, symbol in enumerate(symbols, start=1):
+        print("[{}/{}] Fetching {}".format(
+            index, len(symbols), symbol
+        ))
+
+        try:
+            candles = fetch_candles(symbol)
+            save_history(symbol, candles)
+            successful += 1
+
+        except Exception as exc:
+            failed.append(symbol)
+            print(
+                "FAILED {}: {}".format(symbol, exc),
+                file=sys.stderr
+            )
+
+        if DELAY:
+            time.sleep(DELAY)
+
+    print("\n========== SUMMARY ==========")
+    print("Total symbols: {}".format(len(symbols)))
+    print("Successful: {}".format(successful))
+    print("Failed: {}".format(len(failed)))
+
+    if failed:
+        print("Failed symbols: {}".format(", ".join(failed)))
 
 
 if __name__ == "__main__":
     try:
         main()
     except Exception as exc:
-        print("ERROR: " + str(exc), file=sys.stderr)
+        print("FATAL ERROR: " + str(exc), file=sys.stderr)
         sys.exit(1)
