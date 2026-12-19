@@ -9,9 +9,18 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: ourbit-market-history
+  cancel-in-progress: false
+
 jobs:
   fetch-history:
     runs-on: ubuntu-latest
+
+    env:
+      OURBIT_INTERVAL: "1m"
+      OURBIT_LIMIT: "1000"
+      OURBIT_DELAY: "0.2"
 
     steps:
       - name: Checkout repository
@@ -22,13 +31,19 @@ jobs:
         with:
           python-version: "3.x"
 
-      - name: Fetch Ourbit history
+      - name: Fetch all Ourbit USDT markets
         run: python scripts/fetch_ourbit_history.py
 
-      - name: Commit history
+      - name: Commit market history
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/ourbit/BTCUSDT/1m.json
-          git diff --cached --quiet || git commit -m "Update Ourbit market history"
-          git push
+
+          git add data/ourbit/
+
+          if git diff --cached --quiet; then
+            echo "No market history changes."
+          else
+            git commit -m "Update all Ourbit market history"
+            git push
+          fi
