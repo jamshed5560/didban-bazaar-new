@@ -558,66 +558,222 @@ function drawChart() {
   const width = canvas.clientWidth || 600;
   const height = 280;
 
-  canvas.width = width*ratio;
-  canvas.height = height*ratio;
+  canvas.width = width * ratio;
+  canvas.height = height * ratio;
 
   const ctx = canvas.getContext("2d");
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, width, height);
 
-  ctx.setTransform(ratio,0,0,ratio,0,0);
-  ctx.clearRect(0,0,width,height);
+  const padLeft = 12;
+  const padRight = 72;
+  const padTop = 18;
+  const padBottom = 30;
+
+  const chartWidth = width - padLeft - padRight;
+  const chartHeight = height - padTop - padBottom;
 
   if (!candles.length) return;
 
-  const pad = 18;
-  const chartWidth = width-2*pad;
-  const chartHeight = height-2*pad;
+  const highest = Math.max(...candles.map(c => c.high));
+  const lowest = Math.min(...candles.map(c => c.low));
+  const range = highest - lowest || 1;
 
-  const highest = Math.max(...candles.map(c=>c.high));
-  const lowest = Math.min(...candles.map(c=>c.low));
-  const range = highest-lowest || 1;
+  const y = p =>
+    padTop + (highest - p) / range * chartHeight;
 
-  const y = p => pad+(highest-p)/range*chartHeight;
+  const gap = chartWidth / candles.length;
+  const bodyWidth = Math.max(2, gap * 0.58);
 
+  if (!canvas._priceLines) canvas._priceLines = [];
+  if (canvas._hoverIndex === undefined) canvas._hoverIndex = -1;
+
+  // شبکه و محور قیمت
+  ctx.font = "11px Arial";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
   ctx.strokeStyle = "#26364f";
+  ctx.fillStyle = "#aab8cc";
   ctx.lineWidth = 1;
 
-  for(let i=1;i<5;i++) {
-    const yy = pad+chartHeight*i/5;
+  for (let i = 0; i <= 5; i++) {
+    const price = highest - range * i / 5;
+    const yy = y(price);
 
     ctx.beginPath();
-    ctx.moveTo(pad,yy);
-    ctx.lineTo(width-pad,yy);
+    ctx.moveTo(padLeft, yy);
+    ctx.lineTo(width - padRight, yy);
     ctx.stroke();
+
+    ctx.fillText(
+      formatPrice(price),
+      width - padRight + 7,
+      yy
+    );
   }
 
-  const gap = chartWidth/candles.length;
-  const bodyWidth = Math.max(2,gap*.58);
+  // محور زمان
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
 
-  candles.forEach((c,i)=>{
-    const x = pad+i*gap+gap/2;
-    const color = c.close>=c.open ? "#48d6a5" : "#ff7185";
+  for (let i = 0; i < 4; i++) {
+    const index = Math.min(
+      candles.length - 1,
+      Math.floor(i * (candles.length - 1) / 3)
+    );
+
+    const c = candles[index];
+    const timestamp = Number(c.time ?? c.timestamp ?? c.openTime);
+    const label = Number.isFinite(timestamp)
+      ? new Date(timestamp).toLocaleString("fa-IR", {
+          month: "numeric",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit"
+        })
+      : "";
+
+    const xx = padLeft + index * gap + gap / 2;
+
+    ctx.fillText(label, xx, height - padBottom + 8);
+  }
+
+  // رسم کندل‌ها
+  candles.forEach((c, i) => {
+    const x = padLeft + i * gap + gap / 2;
+    const color = c.close >= c.open ? "#48d6a5" : "#ff7185";
 
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
 
     ctx.beginPath();
-    ctx.moveTo(x,y(c.high));
-    ctx.lineTo(x,y(c.low));
+    ctx.moveTo(x, y(c.high));
+    ctx.lineTo(x, y(c.low));
     ctx.stroke();
 
-    const top = y(Math.max(c.open,c.close));
-    const bottom = y(Math.min(c.open,c.close));
+    const top = y(Math.max(c.open, c.close));
+    const bottom = y(Math.min(c.open, c.close));
 
     ctx.fillRect(
-      x-bodyWidth/2,
+      x - bodyWidth / 2,
       top,
       bodyWidth,
-      Math.max(1,bottom-top)
+      Math.max(1, bottom - top)
     );
   });
-}
 
-/* جست‌وجو و افزودن نماد */
+  // خطوط افقی ذخیره‌شده
+  canvas._priceLines.forEach(price => {
+    const yy = y(price);
+
+    ctx.strokeStyle = "#f5c451";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([5, 4]);
+
+    ctx.beginPath();
+    ctx.moveTo(padLeft, yy);
+    ctx.lineTo(width - padRight, yy);
+    ctx.stroke();
+
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#f5c451";
+    ctx.textAlign = "left";
+    ctx.fillText(formatPrice(price), width - padRight + 7, yy);
+  });
+
+  // اطلاعات کندل انتخاب‌شده با ماوس
+  const hoverIndex = canvas._hoverIndex;
+
+  if (hoverIndex >= 0 && hoverIndex < candles.length) {
+    const c = candles[hoverIndex];
+
+    ctx.fillStyle = "#e8eef8";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "top";
+    ctx.font = "12px Arial";
+
+    ctx.fillText(
+      "باز: " + formatPrice(c.open) +
+      "   بالا: " + formatPrice(c.high) +
+      "   پایین: " + formatPrice(c.low) +
+      "   بسته: " + formatPrice(c.close),
+      width - padRight,
+      2
+    );
+
+    const xx = padLeft + hoverIndex * gap + gap / 2;
+
+    ctx.strokeStyle = "#9aabc3";
+    ctx.setLineDash([3, 4]);
+
+    ctx.beginPath();
+    ctx.moveTo(xx, padTop);
+    ctx.lineTo(xx, height - padBottom);
+    ctx.stroke();
+
+    ctx.setLineDash([]);
+  }
+
+  // رویدادهای ماوس فقط یک بار نصب می‌شوند
+  if (!canvas._chartEventsReady) {
+    canvas._chartEventsReady = true;
+
+    canvas.addEventListener("mousemove", e => {
+      const rect = canvas.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+
+      const left = 12;
+      const right = 72;
+      const chartW = canvas.clientWidth - left - right;
+
+      const index = Math.floor(
+        (mouseX - left) / chartW * candles.length
+      );
+
+      canvas._hoverIndex =
+        index >= 0 && index < candles.length ? index : -1;
+
+      drawChart();
+    });
+
+    canvas.addEventListener("mouseleave", () => {
+      canvas._hoverIndex = -1;
+      drawChart();
+    });
+
+    canvas.addEventListener("click", e => {
+  if (!candles.length) return;
+
+  const rect = canvas.getBoundingClientRect();
+  const mouseY = e.clientY - rect.top;
+
+  const top = 18;
+  const bottom = 30;
+  const chartH = canvas.clientHeight - top - bottom;
+
+  const highestNow = Math.max(...candles.map(c => c.high));
+  const lowestNow = Math.min(...candles.map(c => c.low));
+  const rangeNow = highestNow - lowestNow || 1;
+
+  const price = highestNow -
+    (mouseY - top) / chartH * rangeNow;
+
+  if (
+    mouseY >= top &&
+    mouseY <= canvas.clientHeight - bottom
+  ) {
+    canvas._priceLines.push(price);
+    drawChart();
+  }
+});
+    canvas.addEventListener("dblclick", () => {
+      canvas._priceLines = [];
+      canvas._hoverIndex = -1;
+      drawChart();
+    });
+  }
+}
+ /* جست‌وجو و افزودن نماد */
 document.getElementById("addWatch").addEventListener("click",()=>{
   const input = document.getElementById("watchInput");
 
@@ -676,6 +832,11 @@ document.querySelectorAll("#frames button").forEach(button=>{
 /* انتخاب نماد نمودار */
 document.getElementById("symbolSelect").addEventListener("change",e=>{
   currentSymbol = e.target.value;
+
+  const canvas = document.getElementById("chart");
+  canvas._priceLines = [];
+  canvas._hoverIndex = -1;
+
   loadCandles();
 });
 
