@@ -681,7 +681,7 @@ function drawChart() {
     ctx.fillText(formatPrice(price), width - padRight + 7, yy);
   });
 
-  // اطلاعات کندل انتخاب‌شده با ماوس
+   // اطلاعات کامل کندل انتخاب‌شده با ماوس
   const hoverIndex = canvas._hoverIndex;
 
   if (hoverIndex >= 0 && hoverIndex < candles.length) {
@@ -692,13 +692,32 @@ function drawChart() {
     ctx.textBaseline = "top";
     ctx.font = "12px Arial";
 
+    const candleTime = formatTime(c.time);
+
+    const candleVolume = Number(c.volume || 0).toLocaleString(
+      "fa-IR",
+      { maximumFractionDigits: 4 }
+    );
+
     ctx.fillText(
       "باز: " + formatPrice(c.open) +
-      "   بالا: " + formatPrice(c.high) +
-      "   پایین: " + formatPrice(c.low) +
-      "   بسته: " + formatPrice(c.close),
+      " | بالا: " + formatPrice(c.high) +
+      " | پایین: " + formatPrice(c.low) +
+      " | بسته: " + formatPrice(c.close),
       width - padRight,
       2
+    );
+
+    ctx.fillText(
+      "حجم: " + candleVolume,
+      width - padRight,
+      17
+    );
+
+    ctx.fillText(
+      "زمان: " + candleTime,
+      width - padRight,
+      32
     );
 
     const xx = padLeft + hoverIndex * gap + gap / 2;
@@ -713,12 +732,14 @@ function drawChart() {
 
     ctx.setLineDash([]);
   }
-
   // رویدادهای ماوس فقط یک بار نصب می‌شوند
   if (!canvas._chartEventsReady) {
     canvas._chartEventsReady = true;
 
+    // حرکت ماوس روی کندل‌ها
     canvas.addEventListener("mousemove", e => {
+      if (!candles.length) return;
+
       const rect = canvas.getBoundingClientRect();
       const mouseX = e.clientX - rect.left;
 
@@ -726,46 +747,72 @@ function drawChart() {
       const right = 72;
       const chartW = canvas.clientWidth - left - right;
 
-      const index = Math.floor(
+      if (chartW <= 0) return;
+
+      let index = Math.floor(
         (mouseX - left) / chartW * candles.length
       );
 
-      canvas._hoverIndex =
-        index >= 0 && index < candles.length ? index : -1;
+      if (
+        mouseX < left ||
+        mouseX > canvas.clientWidth - right ||
+        index < 0 ||
+        index >= candles.length
+      ) {
+        index = -1;
+      }
 
+      if (canvas._hoverIndex === index) return;
+
+      canvas._hoverIndex = index;
       drawChart();
     });
 
+    // خروج ماوس از نمودار
     canvas.addEventListener("mouseleave", () => {
       canvas._hoverIndex = -1;
       drawChart();
     });
 
+    // رسم خط افقی با کلیک
     canvas.addEventListener("click", e => {
-  if (!candles.length) return;
+      if (!candles.length) return;
 
-  const rect = canvas.getBoundingClientRect();
-  const mouseY = e.clientY - rect.top;
+      const rect = canvas.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
 
-  const top = 18;
-  const bottom = 30;
-  const chartH = canvas.clientHeight - top - bottom;
+      const left = 12;
+      const right = 72;
+      const top = 18;
+      const bottom = 30;
 
-  const highestNow = Math.max(...candles.map(c => c.high));
-  const lowestNow = Math.min(...candles.map(c => c.low));
-  const rangeNow = highestNow - lowestNow || 1;
+      const chartW = canvas.clientWidth - left - right;
+      const chartH = canvas.clientHeight - top - bottom;
 
-  const price = highestNow -
-    (mouseY - top) / chartH * rangeNow;
+      if (
+        chartW <= 0 ||
+        chartH <= 0 ||
+        mouseX < left ||
+        mouseX > canvas.clientWidth - right ||
+        mouseY < top ||
+        mouseY > canvas.clientHeight - bottom
+      ) return;
 
-  if (
-    mouseY >= top &&
-    mouseY <= canvas.clientHeight - bottom
-  ) {
-    canvas._priceLines.push(price);
-    drawChart();
-  }
-});
+      const highestNow = Math.max(...candles.map(c => c.high));
+      const lowestNow = Math.min(...candles.map(c => c.low));
+      const rangeNow = highestNow - lowestNow || 1;
+
+      const price =
+        highestNow - ((mouseY - top) / chartH) * rangeNow;
+
+      if (!canvas._priceLines) canvas._priceLines = [];
+
+      canvas._priceLines.push(price);
+      drawChart();
+    });
+
+    // پاک کردن خطوط با دوبار کلیک
     canvas.addEventListener("dblclick", () => {
       canvas._priceLines = [];
       canvas._hoverIndex = -1;
