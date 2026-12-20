@@ -30,13 +30,12 @@ def main():
         raise RuntimeError("Ticker response is empty or invalid")
 
     symbols = exchange_info.get("symbols", [])
-    active_symbols = {
-        item["symbol"]
-        for item in symbols
-        if item.get("status") == "TRADING"
-        and item.get("quoteAsset") == "USDT"
-        and item.get("isSpotTradingAllowed", True)
-    }
+ active_symbols = {
+    item["symbol"]
+    for item in symbols
+    if item.get("status") == "ENABLED"
+    and item.get("quoteAsset") == "USDT"
+}
 
     result = {}
     for item in prices:
