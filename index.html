@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>دیدبان بازار</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0b1220;color:#e8eef8;font-family:Tahoma,Arial,sans-serif}
@@ -18,7 +19,9 @@ h2{font-size:17px;margin:0 0 15px;color:#48d6a5}
 .coin{background:#192840;padding:14px;border-radius:10px}
 .coin small{color:#9aabc3}
 .price{font-size:19px;font-weight:bold;margin:12px 0}
-.up{color:#48d6a5}.down{color:#ff7185}
+.up{color:#48d6a5}
+.down{color:#ff7185}
+.neutral{color:#9aabc3}
 button,select{background:#20344f;color:white;border:1px solid #38516f;padding:9px 13px;border-radius:7px;cursor:pointer;margin:3px}
 button.active{background:#168b70}
 canvas{width:100%;height:280px;display:block;background:#0d1728;border-radius:9px}
@@ -34,6 +37,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .remove{background:#542b3b;border-color:#754052;padding:5px 9px}
 .table-wrap{overflow-x:auto}
 .small-note{font-size:11px;color:#9aabc3}
+
 @media(max-width:600px){
  main{padding:10px}
  .section{padding:12px}
@@ -43,6 +47,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 }
 </style>
 </head>
+
 <body>
 
 <header>
@@ -60,30 +65,38 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
 <div class="section">
 <h2>قیمت بازار</h2>
+
 <div class="cards">
 <div class="coin">
 <small>بیت‌کوین BTC/USDT</small>
 <div class="price" id="btcPrice">در انتظار...</div>
 <span class="note" id="btcSource">منبع: Ourbit</span>
 </div>
+
 <div class="coin">
 <small>اتریوم ETH/USDT</small>
 <div class="price" id="ethPrice">در انتظار...</div>
 <span class="note" id="ethSource">منبع: Ourbit</span>
 </div>
 </div>
-<p class="note">قیمت‌ها از آخرین فایل ثبت‌شده توسط سرویس دریافت اطلاعات Ourbit خوانده می‌شوند؛ این قیمت‌ها لزوماً قیمت لحظه‌ای همین ثانیه نیستند.</p>
+
+<p class="note">
+قیمت‌ها از آخرین فایل ثبت‌شده توسط سرویس دریافت اطلاعات Ourbit خوانده می‌شوند؛ این قیمت‌ها لزوماً قیمت لحظه‌ای همین ثانیه نیستند.
+</p>
+
 <div class="status" id="tickerInfo">در انتظار دریافت اطلاعات قیمت...</div>
 </div>
 
 <div class="section">
 <div class="row">
 <h2>نمودار کندلی</h2>
+
 <div class="controls">
 <select id="symbolSelect" aria-label="انتخاب نماد">
 <option value="BTCUSDT">BTC/USDT</option>
 <option value="ETHUSDT">ETH/USDT</option>
 </select>
+
 <div id="frames">
 <button class="active" data-frame="1m">1m</button>
 <button data-frame="5m">5m</button>
@@ -94,6 +107,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </div>
 </div>
 </div>
+
 <canvas id="chart"></canvas>
 <p class="note" id="chartStatus">در انتظار دریافت کندل‌ها...</p>
 </div>
@@ -101,9 +115,14 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <div class="section">
 <div class="row">
 <h2>واچ‌لیست ارزها</h2>
+
 <div class="controls">
-<input id="watchInput" list="coinOptions" placeholder="جست‌وجو؛ مثلاً SOLUSDT" aria-label="جست‌وجوی نماد">
+<input id="watchInput" list="coinOptions"
+placeholder="جست‌وجو؛ مثلاً SOLUSDT"
+aria-label="جست‌وجوی نماد">
+
 <datalist id="coinOptions"></datalist>
+
 <button id="addWatch">افزودن ارز</button>
 </div>
 </div>
@@ -116,6 +135,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <tr>
 <th>ارز</th>
 <th>آخرین قیمت ثبت‌شده</th>
+<th>تغییر ۲۴ ساعته</th>
 <th>زمان دریافت</th>
 <th>عملیات</th>
 </tr>
@@ -124,17 +144,24 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </table>
 </div>
 
-<p class="note">برای افزودن ارز، نماد آن را جست‌وجو کنید و دکمه افزودن را بزنید. قیمت این جدول از فایل قیمت‌های Ourbit خوانده می‌شود، نه از تاریخچه کندل‌ها.</p>
+<p class="note">
+برای افزودن ارز، نماد آن را جست‌وجو کنید و دکمه افزودن را بزنید.
+قیمت و تغییر ۲۴ ساعته از فایل اطلاعات Ourbit خوانده می‌شوند.
+</p>
 </div>
 
 <div class="section">
 <h2>اطلاعات داده</h2>
-<div class="status" id="dataInfo">فایل‌های تاریخچه از مسیر data/ourbit/ خوانده می‌شوند.</div>
+<div class="status" id="dataInfo">
+فایل‌های تاریخچه از مسیر data/ourbit/ خوانده می‌شوند.
+</div>
 </div>
 
 </main>
 
-<footer>دیدبان بازار | داده‌های بازار از Ourbit | معاملات واقعی انجام نمی‌شود</footer>
+<footer>
+دیدبان بازار | داده‌های بازار از Ourbit | معاملات واقعی انجام نمی‌شود
+</footer>
 
 <script>
 "use strict";
@@ -145,9 +172,12 @@ const TICKER_URL = DATA_BASE + "ticker.json";
 let currentInterval = "1m";
 let currentSymbol = "BTCUSDT";
 let candles = [];
+
 let watchSymbols = ["BTCUSDT","ETHUSDT"];
 let marketPrices = {};
+let marketTickers = {};
 let activeSymbols = [];
+
 let tickerFetchedAt = null;
 let tickerSource = "Ourbit Spot API v3";
 
@@ -167,14 +197,21 @@ function formatPrice(value) {
 
 function formatTime(value) {
   if (!value) return "نامشخص";
+
   const d = new Date(value);
+
   if (!Number.isFinite(d.getTime())) return "نامشخص";
+
   return d.toLocaleString("fa-IR");
 }
 
 async function getJSON(url) {
   const response = await fetch(url,{cache:"no-store"});
-  if (!response.ok) throw new Error("HTTP " + response.status);
+
+  if (!response.ok) {
+    throw new Error("HTTP " + response.status);
+  }
+
   return response.json();
 }
 
@@ -202,7 +239,9 @@ async function loadHistory(symbol) {
     volume:Number(c.volume ?? c[5] ?? 0),
     closeTime:Number(c.closeTime ?? c[6] ?? 0)
   }))
-  .filter(c => [c.time,c.open,c.high,c.low,c.close].every(Number.isFinite))
+  .filter(c =>
+    [c.time,c.open,c.high,c.low,c.close].every(Number.isFinite)
+  )
   .sort((a,b)=>a.time-b.time);
 }
 
@@ -220,7 +259,9 @@ function intervalMs(interval) {
 function aggregateCandles(rows, interval) {
   const ms = intervalMs(interval);
 
-  if (interval === "1m") return rows.slice(-120);
+  if (interval === "1m") {
+    return rows.slice(-120);
+  }
 
   const groups = new Map();
 
@@ -239,6 +280,7 @@ function aggregateCandles(rows, interval) {
       });
     } else {
       const g = groups.get(bucket);
+
       g.high = Math.max(g.high,c.high);
       g.low = Math.min(g.low,c.low);
       g.close = c.close;
@@ -250,7 +292,7 @@ function aggregateCandles(rows, interval) {
   return Array.from(groups.values()).slice(-120);
 }
 
-/* دریافت همه قیمت‌ها از فایل ticker.json */
+/* دریافت قیمت‌ها و آمار ۲۴ ساعته */
 async function loadPrices() {
   try {
     const data = await getJSON(TICKER_URL);
@@ -260,11 +302,15 @@ async function loadPrices() {
     }
 
     marketPrices = data.prices;
+    marketTickers = data.tickers || {};
+
     tickerFetchedAt = data.fetchedAt || null;
     tickerSource = data.source || "Ourbit";
 
     activeSymbols = Object.keys(marketPrices)
-      .filter(symbol => Number.isFinite(Number(marketPrices[symbol])))
+      .filter(symbol =>
+        Number.isFinite(Number(marketPrices[symbol]))
+      )
       .sort();
 
     if (!activeSymbols.length) {
@@ -276,24 +322,28 @@ async function loadPrices() {
     renderWatchlist();
 
     document.getElementById("updated").textContent =
-      "آخرین بررسی فایل قیمت: " + new Date().toLocaleString("fa-IR");
+      "آخرین بررسی فایل: " +
+      new Date().toLocaleString("fa-IR");
 
     document.getElementById("tickerInfo").textContent =
       "منبع: " + tickerSource +
       " | تعداد نمادهای دارای قیمت: " + activeSymbols.length +
-      " | زمان دریافت از Ourbit (UTC): " + (tickerFetchedAt || "نامشخص");
+      " | زمان دریافت از Ourbit (UTC): " +
+      (tickerFetchedAt || "نامشخص");
 
     document.getElementById("coinCount").textContent =
       "تعداد ارزهای فعال دارای قیمت: " + activeSymbols.length;
 
     setStatus(
-      "فایل قیمت‌های Ourbit با موفقیت خوانده شد. تعداد نمادها: " + activeSymbols.length,
+      "فایل قیمت‌های Ourbit با موفقیت خوانده شد. تعداد نمادها: " +
+      activeSymbols.length,
       true
     );
 
   } catch(e) {
     document.getElementById("updated").textContent =
-      "آخرین بررسی اتصال: " + new Date().toLocaleString("fa-IR");
+      "آخرین بررسی اتصال: " +
+      new Date().toLocaleString("fa-IR");
 
     document.getElementById("tickerInfo").textContent =
       "خطا در دریافت فایل قیمت: " + e.message;
@@ -322,17 +372,24 @@ function updateMarketCards() {
   document.getElementById("ethSource").textContent = sourceText;
 }
 
+/* ساخت فهرست انتخاب نماد و جست‌وجو */
 function updateSymbolOptions() {
   const select = document.getElementById("symbolSelect");
+  const datalist = document.getElementById("coinOptions");
   const previous = currentSymbol;
 
   select.innerHTML = "";
+  datalist.innerHTML = "";
 
   for (const symbol of activeSymbols) {
     const option = document.createElement("option");
     option.value = symbol;
     option.textContent = symbol.replace("USDT","/USDT");
     select.appendChild(option);
+
+    const searchOption = document.createElement("option");
+    searchOption.value = symbol;
+    datalist.appendChild(searchOption);
   }
 
   if (activeSymbols.includes(previous)) {
@@ -346,7 +403,43 @@ function updateSymbolOptions() {
   select.value = currentSymbol;
 }
 
-/* ساخت فهرست واچ‌لیست */
+/* نمایش تغییر ۲۴ ساعته */
+function formatChange24(symbol) {
+  const ticker = marketTickers[symbol];
+
+  if (!ticker || ticker.priceChangePercent === undefined) {
+    return {
+      text:"ناموجود",
+      className:"neutral"
+    };
+  }
+
+  const raw = Number(ticker.priceChangePercent);
+
+  if (!Number.isFinite(raw)) {
+    return {
+      text:"ناموجود",
+      className:"neutral"
+    };
+  }
+
+  /* API مقدار را به صورت ضریب می‌دهد؛ ضرب در ۱۰۰ لازم است */
+  const percent = raw * 100;
+
+  let className = "neutral";
+
+  if (percent > 0) className = "up";
+  if (percent < 0) className = "down";
+
+  const sign = percent > 0 ? "+" : "";
+
+  return {
+    text:sign + percent.toFixed(2) + "%",
+    className
+  };
+}
+
+/* ساخت جدول واچ‌لیست */
 function renderWatchlist() {
   const body = document.getElementById("watchBody");
   body.innerHTML = "";
@@ -364,39 +457,55 @@ function renderWatchlist() {
       ? "$" + formatPrice(value)
       : "قیمت موجود نیست";
 
+    const change = document.createElement("td");
+    const changeInfo = formatChange24(symbol);
+
+    change.textContent = changeInfo.text;
+    change.className = changeInfo.className;
+
     const time = document.createElement("td");
     time.textContent = tickerFetchedAt
       ? formatTime(tickerFetchedAt)
       : "نامشخص";
 
     const action = document.createElement("td");
+
+    const chartButton = document.createElement("button");
+    chartButton.textContent = "نمودار";
+
+    chartButton.addEventListener("click",()=>{
+      currentSymbol = symbol;
+      document.getElementById("symbolSelect").value = symbol;
+      loadCandles();
+
+      document.getElementById("chart").scrollIntoView({
+        behavior:"smooth",
+        block:"center"
+      });
+    });
+
     const remove = document.createElement("button");
     remove.textContent = "حذف";
     remove.className = "remove";
+
     remove.addEventListener("click",()=>{
       watchSymbols = watchSymbols.filter(s => s !== symbol);
       renderWatchlist();
     });
 
-    const chartButton = document.createElement("button");
-    chartButton.textContent = "نمودار";
-    chartButton.addEventListener("click",()=>{
-      currentSymbol = symbol;
-      document.getElementById("symbolSelect").value = symbol;
-      loadCandles();
-      document.getElementById("chart").scrollIntoView({behavior:"smooth",block:"center"});
-    });
-
     action.append(chartButton,remove);
-    tr.append(name,price,time,action);
+
+    tr.append(name,price,change,time,action);
     body.appendChild(tr);
   }
 
   if (!watchSymbols.length) {
     const tr = document.createElement("tr");
     const td = document.createElement("td");
-    td.colSpan = 4;
+
+    td.colSpan = 5;
     td.textContent = "واچ‌لیست خالی است.";
+
     tr.appendChild(td);
     body.appendChild(tr);
   }
@@ -408,6 +517,7 @@ async function loadCandles() {
 
   try {
     const rows = await loadHistory(currentSymbol);
+
     candles = aggregateCandles(rows,currentInterval);
 
     drawChart();
@@ -419,10 +529,12 @@ async function loadCandles() {
     document.getElementById("dataInfo").textContent =
       "نماد: " + currentSymbol +
       " | تعداد کندل یک‌دقیقه‌ای: " + rows.length +
-      " | آخرین کندل: " + formatTime(rows[rows.length-1].time);
+      " | آخرین کندل: " +
+      formatTime(rows[rows.length-1].time);
 
     setStatus(
-      "تاریخچه " + currentSymbol + " از فایل‌های Ourbit در GitHub خوانده شد.",
+      "تاریخچه " + currentSymbol +
+      " از فایل‌های Ourbit در GitHub خوانده شد.",
       true
     );
 
@@ -434,7 +546,9 @@ async function loadCandles() {
       "خطا در خواندن تاریخچه: " + e.message +
       " | مسیر مورد انتظار: " + historyURL(currentSymbol);
 
-    setStatus("خواندن فایل تاریخچه ناموفق بود: " + e.message);
+    setStatus(
+      "خواندن فایل تاریخچه ناموفق بود: " + e.message
+    );
   }
 }
 
@@ -448,6 +562,7 @@ function drawChart() {
   canvas.height = height*ratio;
 
   const ctx = canvas.getContext("2d");
+
   ctx.setTransform(ratio,0,0,ratio,0,0);
   ctx.clearRect(0,0,width,height);
 
@@ -468,6 +583,7 @@ function drawChart() {
 
   for(let i=1;i<5;i++) {
     const yy = pad+chartHeight*i/5;
+
     ctx.beginPath();
     ctx.moveTo(pad,yy);
     ctx.lineTo(width-pad,yy);
@@ -504,7 +620,10 @@ function drawChart() {
 /* جست‌وجو و افزودن نماد */
 document.getElementById("addWatch").addEventListener("click",()=>{
   const input = document.getElementById("watchInput");
-  const symbol = input.value.trim().toUpperCase().replace(/[\/\s]/g,"");
+
+  const symbol = input.value.trim()
+    .toUpperCase()
+    .replace(/[\/\s]/g,"");
 
   if (!symbol) {
     setStatus("ابتدا نماد ارز را وارد کنید.");
@@ -512,7 +631,9 @@ document.getElementById("addWatch").addEventListener("click",()=>{
   }
 
   if (!activeSymbols.includes(symbol)) {
-    setStatus("این نماد در فهرست ارزهای فعال دارای قیمت Ourbit پیدا نشد.");
+    setStatus(
+      "این نماد در فهرست ارزهای فعال دارای قیمت Ourbit پیدا نشد."
+    );
     return;
   }
 
@@ -523,9 +644,13 @@ document.getElementById("addWatch").addEventListener("click",()=>{
 
   watchSymbols.push(symbol);
   input.value = "";
+
   renderWatchlist();
 
-  setStatus("ارز " + symbol + " به واچ‌لیست اضافه شد.",true);
+  setStatus(
+    "ارز " + symbol + " به واچ‌لیست اضافه شد.",
+    true
+  );
 });
 
 document.getElementById("watchInput").addEventListener("keydown",e=>{
@@ -541,7 +666,9 @@ document.querySelectorAll("#frames button").forEach(button=>{
       .forEach(b=>b.classList.remove("active"));
 
     button.classList.add("active");
+
     currentInterval = button.dataset.frame;
+
     loadCandles();
   });
 });
@@ -557,6 +684,7 @@ window.addEventListener("resize",drawChart);
 async function start() {
   await loadPrices();
   await loadCandles();
+
   renderWatchlist();
 
   /* بازخوانی فایل قیمت هر ۱۵ ثانیه */
@@ -567,6 +695,7 @@ async function start() {
 }
 
 start();
+
 </script>
 </body>
 </html>
