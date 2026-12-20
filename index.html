@@ -67,17 +67,39 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <h2>قیمت بازار</h2>
 
 <div class="cards">
-<div class="coin">
-<small>بیت‌کوین BTC/USDT</small>
-<div class="price" id="btcPrice">در انتظار...</div>
-<span class="note" id="btcSource">منبع: Ourbit</span>
+
+  <div class="coin">
+    <small>بیت‌کوین BTC/USDT</small>
+    <div class="price" id="btcPrice">در انتظار...</div>
+    <span class="note" id="btcSource">منبع: Ourbit</span>
+  </div>
+
+  <div class="coin">
+    <small>اتریوم ETH/USDT</small>
+    <div class="price" id="ethPrice">در انتظار...</div>
+    <span class="note" id="ethSource">منبع: Ourbit</span>
+  </div>
+
+  <div class="coin">
+    <small>ریپل XRP/USDT</small>
+    <div class="price" id="xrpPrice">در انتظار...</div>
+    <span class="note" id="xrpSource">منبع: Ourbit</span>
+  </div>
+
+  <div class="coin">
+    <small>پکس گلد PAXG/USDT</small>
+    <div class="price" id="paxgPrice">در انتظار...</div>
+    <span class="note" id="paxgSource">منبع: Ourbit</span>
+  </div>
+
 </div>
 
-<div class="coin">
-<small>اتریوم ETH/USDT</small>
-<div class="price" id="ethPrice">در انتظار...</div>
-<span class="note" id="ethSource">منبع: Ourbit</span>
-</div>
+<div class="coin" style="margin-top:12px">
+  <small>ارز انتخاب‌شده در نمودار</small>
+  <div class="price" id="selectedSymbolPrice">در انتظار...</div>
+  <span class="note" id="selectedSymbolName">نماد فعال: BTC/USDT</span>
+  <br>
+  <span class="note" id="selectedSymbolSource">منبع: Ourbit</span>
 </div>
 
 <p class="note">
@@ -86,7 +108,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
 <div class="status" id="tickerInfo">در انتظار دریافت اطلاعات قیمت...</div>
 </div>
-
 <div class="section">
 <div class="row">
 <h2>نمودار کندلی</h2>
@@ -317,8 +338,8 @@ async function loadPrices() {
       throw new Error("هیچ قیمت معتبری در فایل پیدا نشد");
     }
 
-    updateMarketCards();
     updateSymbolOptions();
+    updateMarketCards();
     renderWatchlist();
 
     document.getElementById("updated").textContent =
@@ -355,21 +376,39 @@ async function loadPrices() {
 }
 
 function updateMarketCards() {
-  const btc = marketPrices["BTCUSDT"];
-  const eth = marketPrices["ETHUSDT"];
+  const symbols = {
+    btc: "BTCUSDT",
+    eth: "ETHUSDT",
+    xrp: "XRPUSDT",
+    paxg: "PAXGUSDT"
+  };
 
-  document.getElementById("btcPrice").textContent =
-    btc !== undefined ? "$" + formatPrice(btc) : "ناموجود";
+  Object.entries(symbols).forEach(([key, symbol]) => {
+    const price = marketPrices[symbol];
 
-  document.getElementById("ethPrice").textContent =
-    eth !== undefined ? "$" + formatPrice(eth) : "ناموجود";
+    document.getElementById(key + "Price").textContent =
+      price !== undefined ? "$" + formatPrice(price) : "ناموجود";
 
-  const sourceText = tickerFetchedAt
-    ? "آخرین دریافت: " + formatTime(tickerFetchedAt)
-    : "زمان دریافت نامشخص";
+    document.getElementById(key + "Source").textContent =
+      tickerFetchedAt
+        ? "آخرین دریافت: " + formatTime(tickerFetchedAt)
+        : "زمان دریافت نامشخص";
+  });
 
-  document.getElementById("btcSource").textContent = sourceText;
-  document.getElementById("ethSource").textContent = sourceText;
+  const selectedPrice = marketPrices[currentSymbol];
+
+  document.getElementById("selectedSymbolPrice").textContent =
+    selectedPrice !== undefined
+      ? "$" + formatPrice(selectedPrice)
+      : "ناموجود";
+
+  document.getElementById("selectedSymbolName").textContent =
+    "نماد فعال: " + currentSymbol.replace("USDT", "/USDT");
+
+  document.getElementById("selectedSymbolSource").textContent =
+    tickerFetchedAt
+      ? "آخرین دریافت: " + formatTime(tickerFetchedAt)
+      : "زمان دریافت نامشخص";
 }
 
 /* ساخت فهرست انتخاب نماد و جست‌وجو */
@@ -474,13 +513,14 @@ function renderWatchlist() {
     chartButton.textContent = "نمودار";
 
     chartButton.addEventListener("click",()=>{
-      currentSymbol = symbol;
-      document.getElementById("symbolSelect").value = symbol;
-      loadCandles();
+  currentSymbol = symbol;
+  document.getElementById("symbolSelect").value = symbol;
+  updateMarketCards();
+  loadCandles();
 
-      document.getElementById("chart").scrollIntoView({
-        behavior:"smooth",
-        block:"center"
+    document.getElementById("chart").scrollIntoView({
+    behavior:"smooth",
+    block:"center"
       });
     });
 
@@ -774,49 +814,95 @@ function drawChart() {
       drawChart();
     });
 
-    // رسم خط افقی با کلیک
+       // رسم خط افقی با یک کلیک
     canvas.addEventListener("click", e => {
       if (!candles.length) return;
 
-      const rect = canvas.getBoundingClientRect();
-      const mouseX = e.clientX - rect.left;
-      const mouseY = e.clientY - rect.top;
+      if (canvas._clickTimer) {
+        clearTimeout(canvas._clickTimer);
+        canvas._clickTimer = null;
+      }
 
-      const left = 12;
-      const right = 72;
-      const top = 18;
-      const bottom = 30;
+      if (e.detail > 1) return;
 
-      const chartW = canvas.clientWidth - left - right;
-      const chartH = canvas.clientHeight - top - bottom;
+      canvas._clickTimer = setTimeout(() => {
+        const rect = canvas.getBoundingClientRect();
+        const mouseX = e.clientX - rect.left;
+        const mouseY = e.clientY - rect.top;
 
-      if (
-        chartW <= 0 ||
-        chartH <= 0 ||
-        mouseX < left ||
-        mouseX > canvas.clientWidth - right ||
-        mouseY < top ||
-        mouseY > canvas.clientHeight - bottom
-      ) return;
+        const left = 12;
+        const right = 72;
+        const top = 18;
+        const bottom = 30;
 
-      const highestNow = Math.max(...candles.map(c => c.high));
-      const lowestNow = Math.min(...candles.map(c => c.low));
-      const rangeNow = highestNow - lowestNow || 1;
+        const chartW = canvas.clientWidth - left - right;
+        const chartH = canvas.clientHeight - top - bottom;
 
-      const price =
-        highestNow - ((mouseY - top) / chartH) * rangeNow;
+        if (
+          chartW <= 0 ||
+          chartH <= 0 ||
+          mouseX < left ||
+          mouseX > canvas.clientWidth - right ||
+          mouseY < top ||
+          mouseY > canvas.clientHeight - bottom
+        ) return;
 
-      if (!canvas._priceLines) canvas._priceLines = [];
+        const highest = Math.max(...candles.map(c => c.high));
+        const lowest = Math.min(...candles.map(c => c.low));
+        const range = highest - lowest || 1;
 
-      canvas._priceLines.push(price);
-      drawChart();
+        const price =
+          highest - ((mouseY - top) / chartH) * range;
+
+        if (!canvas._priceLines) canvas._priceLines = [];
+
+        canvas._priceLines.push(price);
+        drawChart();
+
+        canvas._clickTimer = null;
+      }, 250);
     });
 
-    // پاک کردن خطوط با دوبار کلیک
-    canvas.addEventListener("dblclick", () => {
-      canvas._priceLines = [];
+    // حذف فقط نزدیک‌ترین خط با دوبار کلیک
+    canvas.addEventListener("dblclick", e => {
+      if (canvas._clickTimer) {
+        clearTimeout(canvas._clickTimer);
+        canvas._clickTimer = null;
+      }
+
+      if (!candles.length || !canvas._priceLines) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const mouseY = e.clientY - rect.top;
+
+      const top = 18;
+      const bottom = 30;
+      const chartH = canvas.clientHeight - top - bottom;
+
+      const highest = Math.max(...candles.map(c => c.high));
+      const lowest = Math.min(...candles.map(c => c.low));
+      const range = highest - lowest || 1;
+
+      let nearestIndex = -1;
+      let nearestDistance = Infinity;
+
+      canvas._priceLines.forEach((price, index) => {
+        const lineY =
+          top + ((highest - price) / range) * chartH;
+
+        const distance = Math.abs(mouseY - lineY);
+
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          nearestIndex = index;
+        }
+      });
+
+      if (nearestIndex !== -1 && nearestDistance <= 10) {
+      canvas._priceLines.splice(nearestIndex, 1);
       canvas._hoverIndex = -1;
       drawChart();
+      }
     });
   }
 }
@@ -879,7 +965,7 @@ document.querySelectorAll("#frames button").forEach(button=>{
 /* انتخاب نماد نمودار */
 document.getElementById("symbolSelect").addEventListener("change",e=>{
   currentSymbol = e.target.value;
-
+updateMarketCards();
   const canvas = document.getElementById("chart");
   canvas._priceLines = [];
   canvas._hoverIndex = -1;
