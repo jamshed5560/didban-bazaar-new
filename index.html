@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -28,260 +27,226 @@ td,th{padding:12px 7px;text-align:right;border-bottom:1px solid #26364f}
 th{color:#9aabc3}
 .status{padding:10px;border-radius:8px;background:#192840;color:#f5c76b;font-size:12px;line-height:2}
 footer{text-align:center;padding:20px;color:#8293ac;font-size:12px}
+.controls{display:flex;gap:6px;flex-wrap:wrap}
+input{background:#20344f;color:white;border:1px solid #38516f;padding:9px;border-radius:7px;min-width:150px}
+button:disabled{opacity:.5;cursor:not-allowed}
 </style>
 </head>
 <body>
 <header>
 <h1>دیدبان بازار</h1>
-<p>پایش بازار ارزهای دیجیتال | اتصال آزمایشی به Toobit</p>
+<p>پایش بازار ارزهای دیجیتال | داده‌های تاریخچه Ourbit</p>
 </header>
-
 <main>
 <div class="section">
 <h2>وضعیت اتصال</h2>
-<div id="status" class="status">در حال اتصال به صرافی Toobit...</div>
+<div id="status" class="status">در حال آماده‌سازی...</div>
 <p class="note" id="updated">هنوز اطلاعاتی دریافت نشده است.</p>
 </div>
-
 <div class="section">
-<h2>قیمت لحظه‌ای بازار</h2>
+<h2>قیمت بازار</h2>
 <div class="cards">
-<div class="coin">
-<small>بیت‌کوین BTC/USDT</small>
-<div class="price" id="btcPrice">در انتظار...</div>
-<span class="note">منبع: Toobit</span>
+<div class="coin"><small>بیت‌کوین BTC/USDT</small><div class="price" id="btcPrice">در انتظار...</div><span class="note" id="btcSource">منبع: Ourbit</span></div>
+<div class="coin"><small>اتریوم ETH/USDT</small><div class="price" id="ethPrice">در انتظار...</div><span class="note" id="ethSource">منبع: Ourbit</span></div>
 </div>
-<div class="coin">
-<small>اتریوم ETH/USDT</small>
-<div class="price" id="ethPrice">در انتظار...</div>
-<span class="note">منبع: Toobit</span>
+<p class="note">قیمت لحظه‌ای از API عمومی دریافت می‌شود؛ اگر دسترسی مرورگر یا CORS اجازه ندهد، قیمت آخرین کندل ذخیره‌شده نمایش داده می‌شود و به‌عنوان قیمت لحظه‌ای معرفی نخواهد شد.</p>
 </div>
-</div>
-</div>
-
 <div class="section">
 <div class="row">
-<h2>نمودار کندلی BTC/USDT</h2>
+<h2>نمودار کندلی</h2>
+<div class="controls">
+<select id="symbolSelect" aria-label="انتخاب نماد">
+<option value="BTCUSDT">BTC/USDT</option><option value="ETHUSDT">ETH/USDT</option>
+</select>
 <div id="frames">
-<button class="active" data-frame="1m">1m</button>
-<button data-frame="5m">5m</button>
-<button data-frame="15m">15m</button>
-<button data-frame="1h">1h</button>
-<button data-frame="4h">4h</button>
-<button data-frame="1d">1D</button>
+<button class="active" data-frame="1m">1m</button><button data-frame="5m">5m</button><button data-frame="15m">15m</button><button data-frame="1h">1h</button><button data-frame="4h">4h</button><button data-frame="1d">1D</button>
+</div>
 </div>
 </div>
 <canvas id="chart"></canvas>
-<p class="note" id="chartStatus">در انتظار دریافت کندل‌های واقعی...</p>
+<p class="note" id="chartStatus">در انتظار دریافت کندل‌ها...</p>
 </div>
-
 <div class="section">
-<h2>واچ‌لیست</h2>
-<table>
-<thead><tr><th>ارز</th><th>قیمت</th><th>منبع</th></tr></thead>
-<tbody>
-<tr><td>BTC/USDT</td><td id="btcTable">-</td><td>Toobit</td></tr>
-<tr><td>ETH/USDT</td><td id="ethTable">-</td><td>Toobit</td></tr>
-</tbody>
-</table>
+<div class="row"><h2>واچ‌لیست پایه</h2><div class="controls"><input id="watchInput" placeholder="مثلاً SOLUSDT" aria-label="نماد جدید"><button id="addWatch">افزودن نماد</button></div></div>
+<table><thead><tr><th>ارز</th><th>آخرین قیمت ذخیره‌شده</th><th>زمان کندل</th></tr></thead><tbody id="watchBody"></tbody></table>
+<p class="note">قیمت‌های این جدول از آخرین کندل موجود در فایل تاریخچه‌اند، نه لزوماً قیمت لحظه‌ای.</p>
 </div>
-
 <div class="section">
-<h2>مرحله‌های بعدی توسعه</h2>
-<div class="cards">
-<div class="coin">RSI<br><span class="note">در انتظار پیاده‌سازی</span></div>
-<div class="coin">CRSI<br><span class="note">در انتظار پیاده‌سازی</span></div>
-<div class="coin">Stoch RSI<br><span class="note">در انتظار پیاده‌سازی</span></div>
-<div class="coin">میانگین متحرک MA<br><span class="note">در انتظار پیاده‌سازی</span></div>
-</div>
+<h2>اطلاعات داده</h2>
+<div class="status" id="dataInfo">فایل‌های تاریخچه از مسیر data/ourbit/ خوانده می‌شوند.</div>
 </div>
 </main>
-
-<footer>دیدبان بازار | نسخه آزمایشی اتصال به Toobit</footer>
-
+<footer>دیدبان بازار | داده‌های بازار از Ourbit | معاملات واقعی انجام نمی‌شود</footer>
 <script>
-const API = "https://api.toobit.com";
+"use strict";
+const DATA_BASE = "./data/ourbit/";
+const TICKER_URL = "https://api.ourbit.com/api/v3/ticker/price";
 let currentInterval = "1m";
+let currentSymbol = "BTCUSDT";
 let candles = [];
-
+let watchSymbols = ["BTCUSDT","ETHUSDT"];
 const statusBox = document.getElementById("status");
 const chartStatus = document.getElementById("chartStatus");
 
 function setStatus(message, ok=false) {
- statusBox.textContent = message;
- statusBox.style.color = ok ? "#48d6a5" : "#f5c76b";
+  statusBox.textContent = message;
+  statusBox.style.color = ok ? "#48d6a5" : "#f5c76b";
 }
-
 function formatPrice(value) {
- return Number(value).toLocaleString("en-US", {
-  maximumFractionDigits: 8
- });
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  return n.toLocaleString("en-US",{maximumFractionDigits:8});
 }
-
-async function getJSON(path) {
- const response = await fetch(API + path);
- if (!response.ok) throw new Error("HTTP " + response.status);
- return await response.json();
+async function getJSON(url) {
+  const response = await fetch(url,{cache:"no-store"});
+  if (!response.ok) throw new Error("HTTP " + response.status);
+  return response.json();
 }
-
+function historyURL(symbol) {
+  return DATA_BASE + encodeURIComponent(symbol) + "/1m.json";
+}
+async function loadHistory(symbol) {
+  const data = await getJSON(historyURL(symbol));
+  const rows = Array.isArray(data) ? data :
+    (Array.isArray(data.candles) ? data.candles :
+    (Array.isArray(data.data) ? data.data : []));
+  if (!rows.length) throw new Error("آرایه کندل در فایل " + symbol + " پیدا نشد");
+  return rows.map(c => ({
+    time:Number(c.time ?? c.openTime ?? c[0]),
+    open:Number(c.open ?? c[1]),
+    high:Number(c.high ?? c[2]),
+    low:Number(c.low ?? c[3]),
+    close:Number(c.close ?? c[4]),
+    volume:Number(c.volume ?? c[5] ?? 0),
+    closeTime:Number(c.closeTime ?? c[6] ?? 0)
+  })).filter(c => [c.time,c.open,c.high,c.low,c.close].every(Number.isFinite))
+    .sort((a,b)=>a.time-b.time);
+}
+function intervalMs(interval) {
+  return ({ "1m":60000,"5m":300000,"15m":900000,"1h":3600000,"4h":14400000,"1d":86400000 })[interval];
+}
+function aggregateCandles(rows, interval) {
+  const ms = intervalMs(interval);
+  if (interval === "1m") return rows.slice(-120);
+  const groups = new Map();
+  for (const c of rows) {
+    const bucket = Math.floor(c.time/ms)*ms;
+    if (!groups.has(bucket)) {
+      groups.set(bucket,{time:bucket,open:c.open,high:c.high,low:c.low,close:c.close,volume:c.volume||0,closeTime:c.closeTime||bucket+ms-1});
+    } else {
+      const g=groups.get(bucket);
+      g.high=Math.max(g.high,c.high); g.low=Math.min(g.low,c.low);
+      g.close=c.close; g.volume+=(c.volume||0); g.closeTime=c.closeTime||bucket+ms-1;
+    }
+  }
+  return Array.from(groups.values()).slice(-120);
+}
 async function loadPrices() {
- try {
-  const symbols = ["BTCUSDT","ETHUSDT"];
-
-  for (const symbol of symbols) {
-   const data = await getJSON(
-    "/quote/v1/ticker/price?symbol=" + symbol
-   );
-
-   const item = Array.isArray(data)
-    ? data.find(x => x.s === symbol) || data[0]
-    : data;
-
-   if (!item || !item.p) {
-    throw new Error("قیمت " + symbol + " دریافت نشد");
-   }
-
-   const price = formatPrice(item.p);
-
-   if (symbol === "BTCUSDT") {
-    document.getElementById("btcPrice").textContent = "$" + price;
-    document.getElementById("btcTable").textContent = price;
-   } else {
-    document.getElementById("ethPrice").textContent = "$" + price;
-    document.getElementById("ethTable").textContent = price;
-   }
+  const failures=[];
+  for (const symbol of ["BTCUSDT","ETHUSDT"]) {
+    try {
+      const data=await getJSON(TICKER_URL+"?symbol="+encodeURIComponent(symbol));
+      const item=Array.isArray(data)?data.find(x=>x.symbol===symbol || x.s===symbol)||data[0]:data;
+      const raw=item && (item.price ?? item.p ?? item.lastPrice);
+      if (raw===undefined) throw new Error("ساختار پاسخ قیمت شناخته نشد");
+      document.getElementById(symbol==="BTCUSDT"?"btcPrice":"ethPrice").textContent="$"+formatPrice(raw);
+      document.getElementById(symbol==="BTCUSDT"?"btcSource":"ethSource").textContent="منبع: قیمت API عمومی Ourbit";
+    } catch(e) {
+      failures.push(symbol+": "+e.message);
+      try {
+        const hist=await loadHistory(symbol);
+        const last=hist[hist.length-1];
+        document.getElementById(symbol==="BTCUSDT"?"btcPrice":"ethPrice").textContent="$"+formatPrice(last.close);
+        document.getElementById(symbol==="BTCUSDT"?"btcSource":"ethSource").textContent="آخرین کندل ذخیره‌شده؛ نه قیمت لحظه‌ای";
+      } catch (_) {
+        document.getElementById(symbol==="BTCUSDT"?"btcPrice":"ethPrice").textContent="ناموجود";
+      }
+    }
   }
-
-  document.getElementById("updated").textContent =
-   "آخرین دریافت اطلاعات: " + new Date().toLocaleString();
-
-  setStatus("اتصال قیمت به Toobit موفق بود.", true);
- } catch(error) {
-  setStatus("خطا در دریافت قیمت: " + error.message);
- }
+  document.getElementById("updated").textContent="آخرین بررسی اتصال: "+new Date().toLocaleString();
+  if (failures.length) setStatus("دریافت مستقیم قیمت با مشکل مواجه شد؛ در صورت وجود، آخرین کندل ذخیره‌شده نمایش داده شد. "+failures.join(" | "));
+  else setStatus("قیمت‌ها از API عمومی Ourbit دریافت شدند.",true);
 }
-
 async function loadCandles() {
- try {
-  chartStatus.textContent = "در حال دریافت کندل از Toobit...";
-
-  const query = new URLSearchParams({
-   symbol: "BTCUSDT",
-   interval: currentInterval,
-   limit: "100"
-  });
-
-  const data = await getJSON(
-   "/quote/v1/klines?" + query.toString()
-  );
-
-  if (!Array.isArray(data) || data.length === 0) {
-   throw new Error("داده کندل خالی است");
+  chartStatus.textContent="در حال خواندن تاریخچه "+currentSymbol+" از GitHub...";
+  try {
+    const rows=await loadHistory(currentSymbol);
+    candles=aggregateCandles(rows,currentInterval);
+    drawChart();
+    const fetched=rows.length;
+    chartStatus.textContent=candles.length+" کندل "+currentInterval+" از "+fetched+" کندل یک‌دقیقه‌ای فایل تاریخچه ساخته شد.";
+    document.getElementById("dataInfo").textContent=
+      "نماد: "+currentSymbol+" | تعداد کندل یک‌دقیقه‌ای: "+fetched+
+      " | آخرین کندل: "+new Date(rows[rows.length-1].time).toLocaleString();
+    setStatus("تاریخچه "+currentSymbol+" از فایل‌های Ourbit در GitHub خوانده شد.",true);
+  } catch(e) {
+    candles=[]; drawChart();
+    chartStatus.textContent="خطا در خواندن تاریخچه: "+e.message+
+      " | مسیر مورد انتظار: "+historyURL(currentSymbol);
+    setStatus("خواندن فایل تاریخچه ناموفق بود: "+e.message);
   }
-
-  candles = data.map(c => ({
-   time:Number(c[0]),
-   open:Number(c[1]),
-   high:Number(c[2]),
-   low:Number(c[3]),
-   close:Number(c[4])
-  }));
-
-  drawChart();
-  chartStatus.textContent =
-   candles.length + " کندل واقعی BTC/USDT از Toobit دریافت شد.";
-
- } catch(error) {
-  chartStatus.textContent =
-   "خطا در دریافت نمودار: " + error.message;
- }
 }
-
 function drawChart() {
- const canvas = document.getElementById("chart");
- const ratio = window.devicePixelRatio || 1;
- const width = canvas.clientWidth;
- const height = 280;
-
- canvas.width = width * ratio;
- canvas.height = height * ratio;
-
- const ctx = canvas.getContext("2d");
- ctx.setTransform(ratio,0,0,ratio,0,0);
- ctx.clearRect(0,0,width,height);
-
- if (!candles.length) return;
-
- const pad = 15;
- const chartWidth = width - 2*pad;
- const chartHeight = height - 2*pad;
-
- const highest = Math.max(...candles.map(c=>c.high));
- const lowest = Math.min(...candles.map(c=>c.low));
- const range = highest-lowest || 1;
-
- function y(price) {
-  return pad + (highest-price)/range*chartHeight;
- }
-
- ctx.strokeStyle="#26364f";
- ctx.lineWidth=1;
-
- for(let i=1;i<5;i++){
-  const yy=pad+chartHeight*i/5;
-  ctx.beginPath();
-  ctx.moveTo(pad,yy);
-  ctx.lineTo(width-pad,yy);
-  ctx.stroke();
- }
-
- const gap=chartWidth/candles.length;
- const bodyWidth=Math.max(2,gap*.58);
-
- candles.forEach((c,i)=>{
-  const x=pad+i*gap+gap/2;
-  const color=c.close>=c.open?"#48d6a5":"#ff7185";
-
-  ctx.strokeStyle=color;
-  ctx.fillStyle=color;
-
-  ctx.beginPath();
-  ctx.moveTo(x,y(c.high));
-  ctx.lineTo(x,y(c.low));
-  ctx.stroke();
-
-  const top=y(Math.max(c.open,c.close));
-  const bottom=y(Math.min(c.open,c.close));
-
-  ctx.fillRect(
-   x-bodyWidth/2,
-   top,
-   bodyWidth,
-   Math.max(1,bottom-top)
-  );
- });
+  const canvas=document.getElementById("chart");
+  const ratio=window.devicePixelRatio||1;
+  const width=canvas.clientWidth||600, height=280;
+  canvas.width=width*ratio; canvas.height=height*ratio;
+  const ctx=canvas.getContext("2d");
+  ctx.setTransform(ratio,0,0,ratio,0,0); ctx.clearRect(0,0,width,height);
+  if (!candles.length) return;
+  const pad=18, chartWidth=width-2*pad, chartHeight=height-2*pad;
+  const highest=Math.max(...candles.map(c=>c.high));
+  const lowest=Math.min(...candles.map(c=>c.low));
+  const range=highest-lowest||1;
+  const y=p=>pad+(highest-p)/range*chartHeight;
+  ctx.strokeStyle="#26364f"; ctx.lineWidth=1;
+  for(let i=1;i<5;i++){const yy=pad+chartHeight*i/5;ctx.beginPath();ctx.moveTo(pad,yy);ctx.lineTo(width-pad,yy);ctx.stroke();}
+  const gap=chartWidth/candles.length, bodyWidth=Math.max(2,gap*.58);
+  candles.forEach((c,i)=>{
+    const x=pad+i*gap+gap/2, color=c.close>=c.open?"#48d6a5":"#ff7185";
+    ctx.strokeStyle=color;ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(x,y(c.high));ctx.lineTo(x,y(c.low));ctx.stroke();
+    const top=y(Math.max(c.open,c.close)),bottom=y(Math.min(c.open,c.close));
+    ctx.fillRect(x-bodyWidth/2,top,bodyWidth,Math.max(1,bottom-top));
+  });
 }
-
+async function renderWatchlist() {
+  const body=document.getElementById("watchBody"); body.innerHTML="";
+  for (const symbol of watchSymbols) {
+    const tr=document.createElement("tr");
+    const name=document.createElement("td"); name.textContent=symbol.replace("USDT","/USDT");
+    const price=document.createElement("td"); price.textContent="در حال خواندن...";
+    const time=document.createElement("td"); time.textContent="—";
+    tr.append(name,price,time); body.appendChild(tr);
+    try {
+      const rows=await loadHistory(symbol), last=rows[rows.length-1];
+      price.textContent=formatPrice(last.close);
+      time.textContent=new Date(last.time).toLocaleString();
+    } catch(e) { price.textContent="فایل موجود نیست"; }
+  }
+}
 document.querySelectorAll("#frames button").forEach(button=>{
- button.addEventListener("click",()=>{
-  document.querySelectorAll("#frames button")
-   .forEach(b=>b.classList.remove("active"));
-
-  button.classList.add("active");
-  currentInterval=button.dataset.frame;
-  loadCandles();
- });
+  button.addEventListener("click",()=>{
+    document.querySelectorAll("#frames button").forEach(b=>b.classList.remove("active"));
+    button.classList.add("active"); currentInterval=button.dataset.frame; loadCandles();
+  });
 });
-
+document.getElementById("symbolSelect").addEventListener("change",e=>{
+  currentSymbol=e.target.value; loadCandles();
+});
+document.getElementById("addWatch").addEventListener("click",async()=>{
+  const input=document.getElementById("watchInput");
+  const symbol=input.value.trim().toUpperCase().replace("/","");
+  if (!/^[A-Z0-9]{3,20}USDT$/.test(symbol)) { setStatus("نماد را به شکل BTCUSDT وارد کنید."); return; }
+  if (!watchSymbols.includes(symbol)) watchSymbols.push(symbol);
+  input.value=""; await renderWatchlist();
+});
 window.addEventListener("resize",drawChart);
-
 async function start() {
- await loadPrices();
- await loadCandles();
-
- setInterval(loadPrices,15000);
+  await Promise.all([loadPrices(),loadCandles(),renderWatchlist()]);
+  setInterval(loadPrices,15000);
+  setInterval(loadCandles,300000);
+  setInterval(renderWatchlist,300000);
 }
-
 start();
 </script>
 </body>
