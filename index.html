@@ -598,10 +598,10 @@ async function loadCandles() {
 }
 
 function drawChart() {
-  const canvas = document.getElementById("chart");
-  const ratio = window.devicePixelRatio || 1;
-  const width = canvas.clientWidth || 600;
-  const height = 280;
+const canvas = document.getElementById("chart");
+const ratio = window.devicePixelRatio || 1;
+const width = canvas.clientWidth || 600;
+const height = canvas.style.height ? canvas.clientHeight : 280;
 
   canvas.width = width * ratio;
   canvas.height = height * ratio;
