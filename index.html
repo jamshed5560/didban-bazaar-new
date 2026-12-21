@@ -126,6 +126,11 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <button data-frame="4h">4h</button>
 <button data-frame="1d">1D</button>
 </div>
+
+<button id="chartFullscreen" title="بزرگ‌نمایی نمودار">
+⛶
+</button>
+
 </div>
 </div>
 
@@ -972,7 +977,40 @@ updateMarketCards();
 
   loadCandles();
 });
+/* بزرگ‌نمایی و بازگشت نمودار */
+const fullscreenButton = document.getElementById("chartFullscreen");
+const chartCanvas = document.getElementById("chart");
+const chartBox = chartCanvas.parentElement;
 
+fullscreenButton.addEventListener("click", () => {
+  const expanded = chartBox.classList.toggle("chart-expanded");
+
+  if (expanded) {
+    chartBox.style.position = "fixed";
+    chartBox.style.inset = "10px";
+    chartBox.style.width = "auto";
+    chartBox.style.height = "auto";
+    chartBox.style.zIndex = "9999";
+    chartBox.style.background = "#0b1220";
+    chartBox.style.padding = "15px";
+    chartBox.style.overflow = "auto";
+    chartCanvas.style.height = "70vh";
+    fullscreenButton.textContent = "✕";
+  } else {
+       chartBox.style.position = "";
+    chartBox.style.inset = "";
+    chartBox.style.width = "";
+    chartBox.style.height = "";
+    chartBox.style.zIndex = "";
+    chartBox.style.background = "";
+    chartBox.style.padding = "";
+    chartBox.style.overflow = "";
+    chartCanvas.style.height = "";
+    fullscreenButton.textContent = "⛶";
+  }
+
+  setTimeout(drawChart, 100);
+});
 window.addEventListener("resize",drawChart);
 
 async function start() {
