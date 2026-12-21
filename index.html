@@ -524,9 +524,10 @@ function renderWatchlist() {
     chartButton.addEventListener("click",()=>{
   currentSymbol = symbol;
   document.getElementById("symbolSelect").value = symbol;
-  updateMarketCards();
+  
+    updateMarketCards();
+  startLiveKline(currentSymbol);
   loadCandles();
-
     document.getElementById("chart").scrollIntoView({
     behavior:"smooth",
     block:"center"
@@ -561,46 +562,241 @@ function renderWatchlist() {
 }
 
 async function loadCandles() {
+  const symbol = currentSymbol;
+  const interval = currentInterval;
+
   chartStatus.textContent =
-    "در حال خواندن تاریخچه " + currentSymbol + " از GitHub...";
+    "در حال خواندن تاریخچه " + symbol + " از GitHub...";
 
   try {
-    const rows = await loadHistory(currentSymbol);
+    const rows = await loadHistory(symbol);
 
-    candles = aggregateCandles(rows,currentInterval);
+    // جلوگیری از ورود اطلاعات نماد یا تایم‌فریم قبلی
+    if (symbol !== currentSymbol || interval !== currentInterval) {
+      return;
+    }
+
+  // ذخیره تاریخچه خام یک‌دقیقه‌ای
+historyKlineRows = rows;
+historyDataSymbol = symbol;
+
+
+
+    // ترکیب تاریخچه با کندل‌های زنده
+    const merged = new Map();
+
+    rows.forEach(c => {
+      merged.set(c.time, c);
+    });
+
+    const liveRows =
+      liveSocketSymbol === symbol ? liveKlineRows : [];
+
+    liveRows.forEach(c => {
+      merged.set(c.time, c);
+    });
+
+    const allRows = Array.from(merged.values())
+      .sort((a, b) => a.time - b.time);
+
+    candles = aggregateCandles(allRows, interval);
 
     drawChart();
 
     chartStatus.textContent =
-      candles.length + " کندل " + currentInterval +
-      " از " + rows.length + " کندل یک‌دقیقه‌ای ساخته شد.";
+      candles.length + " کندل " + interval +
+      " از تاریخچه و داده‌های زنده ساخته شد.";
 
     document.getElementById("dataInfo").textContent =
-      "نماد: " + currentSymbol +
-      " | تعداد کندل یک‌دقیقه‌ای: " + rows.length +
+      "نماد: " + symbol +
+      " | تعداد کندل‌ها: " + allRows.length +
       " | آخرین کندل: " +
-      formatTime(rows[rows.length-1].time);
+      formatTime(allRows[allRows.length - 1].time);
 
     setStatus(
-      "تاریخچه " + currentSymbol +
-      " از فایل‌های Ourbit در GitHub خوانده شد.",
+      "تاریخچه " + symbol +
+      " با داده‌های زنده Ourbit ترکیب شد.",
       true
     );
 
   } catch(e) {
-    candles = [];
-    drawChart();
+    if (symbol !== currentSymbol || interval !== currentInterval) {
+      return;
+    }
 
-    chartStatus.textContent =
-      "خطا در خواندن تاریخچه: " + e.message +
-      " | مسیر مورد انتظار: " + historyURL(currentSymbol);
+    const liveRows =
+      liveSocketSymbol === symbol ? liveKlineRows : [];
 
-    setStatus(
-      "خواندن فایل تاریخچه ناموفق بود: " + e.message
-    );
+    if (liveRows.length) {
+      candles = aggregateCandles(liveRows, interval);
+      drawChart();
+
+      chartStatus.textContent =
+        "تاریخچه در دسترس نیست؛ نمایش داده‌های زنده.";
+
+      setStatus("نمایش کندل‌های زنده Ourbit.", true);
+    } else {
+      candles = [];
+      drawChart();
+
+      chartStatus.textContent =
+        "خطا در خواندن تاریخچه: " + e.message +
+        " | مسیر مورد انتظار: " + historyURL(symbol);
+
+      setStatus(
+        "خواندن فایل تاریخچه ناموفق بود: " + e.message
+      );
+    }
   }
 }
 
+/* مدیریت کندل‌های زنده و تاریخچه Ourbit */
+let liveKlineRows = [];
+let liveDataSymbol = null;
+
+let historyKlineRows = [];
+let historyDataSymbol = null;
+function stopLiveKline() {
+  liveShouldReconnect = false;
+
+  if (liveReconnectTimer) {
+    clearTimeout(liveReconnectTimer);
+    liveReconnectTimer = null;
+  }
+
+  if (liveSocket) {
+    const oldSocket = liveSocket;
+    liveSocket = null;
+    oldSocket.onclose = null;
+    oldSocket.close();
+  }
+
+  liveSocketSymbol = null;
+}
+
+function startLiveKline(symbol) {
+  if (liveDataSymbol !== symbol) {
+    liveKlineRows = [];
+    liveDataSymbol = symbol;
+
+    historyKlineRows = [];
+    historyDataSymbol = null;
+  }
+
+  stopLiveKline();
+
+  liveShouldReconnect = true;
+  liveSocketSymbol = symbol;
+  const socket = new WebSocket("wss://wbs.ourbit.com/ws");
+  liveSocket = socket;
+
+  socket.onopen = function() {
+    if (socket !== liveSocket) return;
+
+    socket.send(JSON.stringify({
+      method: "SUBSCRIPTION",
+      params: [
+        "spot@public.kline.v3.api@" + symbol + "@Min1"
+      ]
+    }));
+
+    chartStatus.textContent =
+      "اتصال زنده برقرار شد: " + symbol;
+  };
+
+  socket.onmessage = function(event) {
+    if (socket !== liveSocket) return;
+
+    try {
+      const message = JSON.parse(event.data);
+      const k = message?.d?.k;
+
+      if (!k) return;
+
+      const candle = {
+        time: Number(k.t) * 1000,
+        open: Number(k.o),
+        high: Number(k.h),
+        low: Number(k.l),
+        close: Number(k.c),
+        volume: Number(k.v || 0),
+        closeTime: Number(k.T) * 1000
+      };
+
+      if (
+        !Number.isFinite(candle.time) ||
+        ![candle.open,candle.high,candle.low,candle.close]
+          .every(Number.isFinite)
+      ) return;
+
+      const index = liveKlineRows.findIndex(
+        c => c.time === candle.time
+      );
+
+      if (index >= 0) {
+        liveKlineRows[index] = candle;
+      } else {
+        liveKlineRows.push(candle);
+      }
+
+      liveKlineRows.sort((a,b) => a.time-b.time);
+
+      if (liveKlineRows.length > 3000) {
+        liveKlineRows = liveKlineRows.slice(-3000);
+      }
+if (symbol === currentSymbol && liveDataSymbol === symbol) {
+  const merged = new Map();
+
+  // افزودن تاریخچه قبلی
+  if (historyDataSymbol === symbol) {
+    historyKlineRows.forEach(c => {
+      merged.set(c.time, c);
+    });
+  }
+
+  // جایگزینی با اطلاعات زنده و جدیدتر
+  liveKlineRows.forEach(c => {
+    merged.set(c.time, c);
+  });
+
+  const allRows = Array.from(merged.values())
+    .sort((a, b) => a.time - b.time);
+
+  candles = aggregateCandles(
+    allRows,
+    currentInterval
+  );
+
+  drawChart();
+}
+
+    } catch(e) {
+      console.error("خطای دریافت کندل زنده:", e);
+    }
+  };
+
+  socket.onerror = function() {
+    chartStatus.textContent =
+      "خطا در اتصال زنده به Ourbit";
+  };
+
+  socket.onclose = function() {
+    if (socket !== liveSocket) return;
+
+    liveSocket = null;
+
+    if (liveShouldReconnect) {
+      chartStatus.textContent =
+        "اتصال قطع شد؛ تلاش مجدد...";
+
+      liveReconnectTimer = setTimeout(function() {
+        if (liveShouldReconnect) {
+          startLiveKline(symbol);
+        }
+      }, 5000);
+    }
+  };
+}
 function drawChart() {
 const canvas = document.getElementById("chart");
 const ratio = window.devicePixelRatio || 1;
@@ -974,11 +1170,14 @@ document.querySelectorAll("#frames button").forEach(button=>{
 /* انتخاب نماد نمودار */
 document.getElementById("symbolSelect").addEventListener("change",e=>{
   currentSymbol = e.target.value;
-updateMarketCards();
+
+  updateMarketCards();
+
   const canvas = document.getElementById("chart");
   canvas._priceLines = [];
   canvas._hoverIndex = -1;
 
+  startLiveKline(currentSymbol);
   loadCandles();
 });
 /* بزرگ‌نمایی و بازگشت نمودار */
@@ -1022,7 +1221,7 @@ async function start() {
   await loadCandles();
 
   renderWatchlist();
-
+  startLiveKline(currentSymbol);
   /* بازخوانی فایل قیمت هر ۱۵ ثانیه */
   setInterval(loadPrices,15000);
 
