@@ -194,7 +194,11 @@ aria-label="جست‌وجوی نماد">
 
 const DATA_BASE = "./data/ourbit/";
 const TICKER_URL = DATA_BASE + "ticker.json";
-
+// مدیریت اتصال زنده نمودار به Ourbit
+let liveSocket = null;
+let liveSocketSymbol = null;
+let liveReconnectTimer = null;
+let liveShouldReconnect = false;
 let currentInterval = "1m";
 let currentSymbol = "BTCUSDT";
 let candles = [];
