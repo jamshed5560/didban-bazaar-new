@@ -163,8 +163,30 @@ def save_history(symbol, new_candles):
 
     for candle in old_candles + new_candles:
         merged[candle["time"]] = candle
-
     candles = [merged[key] for key in sorted(merged)]
+
+    if symbol == "BTCUSDT":
+        def latest_time(rows):
+            if not rows:
+                return "داده‌ای وجود ندارد"
+
+            latest = max(rows, key=lambda c: c["time"])
+            timestamp = int(latest["time"])
+
+            return "{} | {}".format(
+                timestamp,
+                datetime.fromtimestamp(
+                    timestamp / 1000,
+                    timezone.utc
+                ).isoformat()
+            )
+
+        print("========== BTC DIAGNOSTIC ==========")
+        print("API candles count:", len(new_candles))
+        print("API latest candle:", latest_time(new_candles))
+        print("OLD latest candle:", latest_time(old_candles))
+        print("SAVED latest candle:", latest_time(candles))
+        print("====================================")
 
     payload = {
         "source": "Ourbit Spot API v3",
@@ -205,9 +227,9 @@ def main():
         ))
 
         try:
-            candles = fetch_candles(symbol)
-            save_history(symbol, candles)
-            successful += 1
+    candles = fetch_candles(symbol)
+    save_history(symbol, candles)
+    successful += 1
 
         except Exception as exc:
             failed.append(symbol)
@@ -225,12 +247,12 @@ def main():
     print("Failed: {}".format(len(failed)))
 
     if failed:
-        print("Failed symbols: {}".format(", ".join(failed)))
+    print("Failed symbols: {}".format(", ".join(failed)))
 
 
 if __name__ == "__main__":
     try:
-        main()
+      main()
     except Exception as exc:
         print("FATAL ERROR: " + str(exc), file=sys.stderr)
         sys.exit(1)
