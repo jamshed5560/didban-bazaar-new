@@ -227,11 +227,11 @@ def main():
         ))
 
         try:
-    candles = fetch_candles(symbol)
-    save_history(symbol, candles)
-    successful += 1
+            candles = fetch_candles(symbol)
+            save_history(symbol, candles)
+            successful += 1
 
-        except Exception as exc:
+        except Exception as exc:  
             failed.append(symbol)
             print(
                 "FAILED {}: {}".format(symbol, exc),
@@ -247,12 +247,12 @@ def main():
     print("Failed: {}".format(len(failed)))
 
     if failed:
-    print("Failed symbols: {}".format(", ".join(failed)))
+        print("Failed symbols: {}".format(", ".join(failed)))
 
 
 if __name__ == "__main__":
     try:
-      main()
+        main()
     except Exception as exc:
         print("FATAL ERROR: " + str(exc), file=sys.stderr)
         sys.exit(1)
