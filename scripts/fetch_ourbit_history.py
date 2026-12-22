@@ -15,7 +15,56 @@ BASE_URL = "https://api.ourbit.com"
 INTERVAL = os.environ.get("OURBIT_INTERVAL", "1m")
 LIMIT = min(max(int(os.environ.get("OURBIT_LIMIT", "1000")), 1), 1000)
 DELAY = max(float(os.environ.get("OURBIT_DELAY", "0.2")), 0.0)
+def interval_to_ms(interval):
+    units = {
+        "m": 60_000,
+        "h": 60 * 60_000,
+        "d": 24 * 60 * 60_000,
+        "w": 7 * 24 * 60 * 60_000,
+    }
 
+    if not isinstance(interval, str) or len(interval) < 2:
+        raise ValueError("Unsupported interval: {}".format(interval))
+
+    unit = interval[-1]
+    amount = int(interval[:-1])
+
+    if amount <= 0 or unit not in units:
+        raise ValueError("Unsupported interval: {}".format(interval))
+
+    return amount * units[unit]
+
+
+def find_candle_gaps(candles):
+    interval_ms = interval_to_ms(INTERVAL)
+
+    timestamps = sorted(
+        int(candle["time"]) for candle in candles
+    )
+
+    gaps = []
+    irregular = []
+
+    for index in range(1, len(timestamps)):
+        difference = timestamps[index] - timestamps[index - 1]
+
+        if difference > interval_ms and difference % interval_ms == 0:
+            missing = (difference // interval_ms) - 1
+
+            gaps.append({
+                "from": timestamps[index - 1],
+                "to": timestamps[index],
+                "missing": missing
+            })
+
+        elif difference != interval_ms:
+            irregular.append({
+                "from": timestamps[index - 1],
+                "to": timestamps[index],
+                "difference": difference
+            })
+
+    return gaps, irregular
 
 def get_json(url):
     request = urllib.request.Request(
@@ -164,7 +213,33 @@ def save_history(symbol, new_candles):
     for candle in old_candles + new_candles:
         merged[candle["time"]] = candle
     candles = [merged[key] for key in sorted(merged)]
+    gaps, irregular = find_candle_gaps(candles)
 
+    if gaps or irregular:
+        print("========== GAP REPORT: {} ==========".format(symbol))
+        print("Gap ranges:", len(gaps))
+        print("Missing candles:", sum(gap["missing"] for gap in gaps))
+        print("Irregular intervals:", len(irregular))
+
+        for gap in gaps:
+            print(
+                "GAP: {} -> {} | Missing: {}".format(
+                    gap["from"],
+                    gap["to"],
+                    gap["missing"]
+                )
+            )
+
+        for item in irregular:
+            print(
+                "IRREGULAR: {} -> {} | Difference: {} ms".format(
+                    item["from"],
+                    item["to"],
+                    item["difference"]
+                )
+            )
+
+        print("====================================")
     if symbol == "BTCUSDT":
         def latest_time(rows):
             if not rows:
@@ -213,7 +288,11 @@ def save_history(symbol, new_candles):
     temporary.replace(output)
 
     print("Saved {} candles to {}".format(len(candles), output))
-
+    return (
+        len(gaps),
+        sum(gap["missing"] for gap in gaps),
+        len(irregular)
+    )
 
 def main():
     symbols = discover_symbols()
@@ -221,6 +300,11 @@ def main():
     successful = 0
     failed = []
 
+    symbols_with_gaps = 0
+    symbols_without_gaps = 0
+    total_missing_candles = 0
+    total_irregular_intervals = 0
+    
     for index, symbol in enumerate(symbols, start=1):
         print("[{}/{}] Fetching {}".format(
             index, len(symbols), symbol
@@ -228,9 +312,20 @@ def main():
 
         try:
             candles = fetch_candles(symbol)
-            save_history(symbol, candles)
-            successful += 1
 
+            gap_count, missing_count, irregular_count = save_history(
+                symbol, candles
+            )
+
+            if gap_count > 0:
+                symbols_with_gaps += 1
+            else:
+                symbols_without_gaps += 1
+
+            total_missing_candles += missing_count
+            total_irregular_intervals += irregular_count
+
+            successful += 1
         except Exception as exc:  
             failed.append(symbol)
             print(
@@ -245,6 +340,11 @@ def main():
     print("Total symbols: {}".format(len(symbols)))
     print("Successful: {}".format(successful))
     print("Failed: {}".format(len(failed)))
+
+    print("Symbols with gaps: {}".format(symbols_with_gaps))
+    print("Symbols without gaps: {}".format(symbols_without_gaps))
+    print("Total missing candles: {}".format(total_missing_candles))
+    print("Irregular intervals: {}".format(total_irregular_intervals))
 
     if failed:
         print("Failed symbols: {}".format(", ".join(failed)))
