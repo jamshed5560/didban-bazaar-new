@@ -363,17 +363,18 @@ def save_history(symbol, new_candles):
         len(irregular)
     )
 
+
 def main():
     symbols = discover_symbols()
 
     successful = 0
     failed = []
 
-    symbols_with_gaps = 0
-    symbols_without_gaps = 0
+    symbols_with_issues = 0
+    symbols_without_issues = 0
     total_missing_candles = 0
     total_irregular_intervals = 0
-    
+
     for index, symbol in enumerate(symbols, start=1):
         print("[{}/{}] Fetching {}".format(
             index, len(symbols), symbol
@@ -386,16 +387,17 @@ def main():
                 symbol, candles
             )
 
-            if gap_count > 0:
-                symbols_with_gaps += 1
+            if gap_count > 0 or irregular_count > 0:
+                symbols_with_issues += 1
             else:
-                symbols_without_gaps += 1
+                symbols_without_issues += 1
 
             total_missing_candles += missing_count
             total_irregular_intervals += irregular_count
 
             successful += 1
-        except Exception as exc:  
+
+        except Exception as exc:
             failed.append(symbol)
             print(
                 "FAILED {}: {}".format(symbol, exc),
@@ -410,14 +412,13 @@ def main():
     print("Successful: {}".format(successful))
     print("Failed: {}".format(len(failed)))
 
-    print("Symbols with gaps: {}".format(symbols_with_gaps))
-    print("Symbols without gaps: {}".format(symbols_without_gaps))
+    print("Symbols with gaps or irregular intervals: {}".format(symbols_with_issues))
+    print("Symbols without gaps or irregular intervals: {}".format(symbols_without_issues))
     print("Total missing candles: {}".format(total_missing_candles))
     print("Irregular intervals: {}".format(total_irregular_intervals))
 
     if failed:
         print("Failed symbols: {}".format(", ".join(failed)))
-
 
 if __name__ == "__main__":
     try:
