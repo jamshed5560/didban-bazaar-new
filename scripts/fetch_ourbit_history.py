@@ -3,6 +3,7 @@
 """Fetch and merge all active Ourbit Spot USDT market history."""
 
 import json
+import math
 import os
 import sys
 import time
@@ -15,6 +16,8 @@ BASE_URL = "https://api.ourbit.com"
 INTERVAL = os.environ.get("OURBIT_INTERVAL", "1m")
 LIMIT = min(max(int(os.environ.get("OURBIT_LIMIT", "1000")), 1), 1000)
 DELAY = max(float(os.environ.get("OURBIT_DELAY", "0.2")), 0.0)
+
+
 def interval_to_ms(interval):
     units = {
         "m": 60_000,
@@ -196,6 +199,59 @@ def discover_symbols():
     return unique_symbols
 
 
+
+def is_valid_candle(candle):
+    try:
+        timestamp = int(candle["time"])
+
+        open_price = float(candle["open"])
+        high_price = float(candle["high"])
+        low_price = float(candle["low"])
+        close_price = float(candle["close"])
+        volume = float(candle["volume"])
+
+        values = [
+            open_price,
+            high_price,
+            low_price,
+            close_price,
+            volume
+        ]
+
+        if not all(math.isfinite(value) for value in values):
+            return False
+
+        if timestamp <= 0:
+            return False
+
+        if min(open_price, high_price, low_price, close_price) <= 0:
+            return False
+
+        if high_price < max(open_price, close_price, low_price):
+            return False
+
+        if low_price > min(open_price, close_price, high_price):
+            return False
+
+        if volume < 0:
+            return False
+
+        close_time = candle.get("closeTime")
+        if close_time is not None and int(close_time) <= timestamp:
+            return False
+
+        quote_volume = candle.get("quoteVolume")
+        if quote_volume is not None:
+            quote_volume = float(quote_volume)
+            if not math.isfinite(quote_volume) or quote_volume < 0:
+                return False
+
+        return True
+
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return False
+
+
 def fetch_candles(symbol):
     params = urllib.parse.urlencode({
         "symbol": symbol,
@@ -215,7 +271,7 @@ def fetch_candles(symbol):
             continue
 
         try:
-            candles.append({
+            candle = {
                 "time": int(row[0]),
                 "open": float(row[1]),
                 "high": float(row[2]),
@@ -224,7 +280,11 @@ def fetch_candles(symbol):
                 "volume": float(row[5]),
                 "closeTime": int(row[6]) if len(row) > 6 else None,
                 "quoteVolume": float(row[7]) if len(row) > 7 else None
-            })
+            }
+
+            if is_valid_candle(candle):
+                candles.append(candle)
+
         except (TypeError, ValueError, OverflowError):
             continue
 
@@ -232,8 +292,7 @@ def fetch_candles(symbol):
         raise ValueError("No valid candles found")
 
     return candles
-
-
+    
 def load_old_candles(path):
     if not path.exists():
         return []
@@ -244,19 +303,24 @@ def load_old_candles(path):
     if not isinstance(old_data, dict):
         raise ValueError("Invalid existing history file")
 
-    old_candles = old_data.get("candles", [])
+    if "candles" not in old_data:
+        raise ValueError("Missing candles in existing history file")
+
+    old_candles = old_data["candles"]
 
     if not isinstance(old_candles, list):
         raise ValueError("Invalid existing candles")
 
     valid = []
 
-    for item in old_candles:
+    for index, item in enumerate(old_candles):
         if not isinstance(item, dict):
-            continue
+            raise ValueError(
+                "Invalid candle at index {}".format(index)
+            )
 
         try:
-            valid.append({
+            candle = {
                 "time": int(item["time"]),
                 "open": float(item["open"]),
                 "high": float(item["high"]),
@@ -265,16 +329,36 @@ def load_old_candles(path):
                 "volume": float(item["volume"]),
                 "closeTime": item.get("closeTime"),
                 "quoteVolume": item.get("quoteVolume")
-            })
-        except (KeyError, TypeError, ValueError, OverflowError):
-            continue
+            }
+
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(
+                "Invalid existing candle at index {}: {}".format(
+                    index, exc
+                )
+            )
+
+        if not is_valid_candle(candle):
+            raise ValueError(
+                "Invalid existing candle data at index {}".format(index)
+            )
+
+        valid.append(candle)
 
     return valid
 
 
 def save_history(symbol, new_candles):
-    output = Path("data/ourbit") / symbol / (INTERVAL + ".json")
+    if not isinstance(new_candles, list) or not new_candles:
+        raise ValueError("No new candles to save")
 
+    for index, candle in enumerate(new_candles):
+        if not is_valid_candle(candle):
+            raise ValueError(
+                "Invalid new candle at index {}".format(index)
+            )
+
+    output = Path("data/ourbit") / symbol / (INTERVAL + ".json")
     old_candles = load_old_candles(output)
 
     merged = {}
