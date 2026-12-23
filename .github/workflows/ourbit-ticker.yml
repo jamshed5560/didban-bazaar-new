@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: ourbit-live-ticker
+  group: ourbit-market-updates
   cancel-in-progress: false
 
 jobs:
