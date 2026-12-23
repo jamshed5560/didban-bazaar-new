@@ -79,6 +79,7 @@ def get_json(url):
         return json.loads(response.read().decode("utf-8"))
 
 
+
 def discover_symbols():
     print("Discovering Ourbit Spot markets...")
 
@@ -95,10 +96,29 @@ def discover_symbols():
     if not isinstance(raw_symbols, list):
         raise ValueError("Cannot find symbols list in exchangeInfo")
 
+    stats = {
+        "total": len(raw_symbols),
+        "invalid": 0,
+        "not_usdt_suffix": 0,
+        "quote_not_usdt": 0,
+        "status_not_enabled": 0,
+        "permissions_no_spot": 0,
+        "accepted": 0,
+    }
+
+    rejected = {
+        "invalid": [],
+        "not_usdt_suffix": [],
+        "quote_not_usdt": [],
+        "status_not_enabled": [],
+        "permissions_no_spot": [],
+    }
+
     symbols = []
 
     for item in raw_symbols:
         if not isinstance(item, dict):
+            stats["invalid"] += 1
             continue
 
         symbol = str(item.get("symbol", "")).upper()
@@ -107,24 +127,73 @@ def discover_symbols():
         permissions = item.get("permissions")
 
         if not symbol.endswith("USDT"):
+            stats["not_usdt_suffix"] += 1
+            if len(rejected["not_usdt_suffix"]) < 20:
+                rejected["not_usdt_suffix"].append(symbol)
             continue
 
-        if quote != "USDT" or status != "ENABLED":
+        if quote != "USDT":
+            stats["quote_not_usdt"] += 1
+            if len(rejected["quote_not_usdt"]) < 20:
+                rejected["quote_not_usdt"].append(symbol)
+            continue
+
+        if status != "ENABLED":
+            stats["status_not_enabled"] += 1
+            if len(rejected["status_not_enabled"]) < 20:
+                rejected["status_not_enabled"].append(
+                    "{} ({})".format(symbol, status)
+                )
             continue
 
         if isinstance(permissions, list) and permissions:
             if "SPOT" not in permissions:
+                stats["permissions_no_spot"] += 1
+                if len(rejected["permissions_no_spot"]) < 20:
+                    rejected["permissions_no_spot"].append(
+                        "{} ({})".format(symbol, permissions)
+                    )
                 continue
 
         symbols.append(symbol)
+        stats["accepted"] += 1
 
-    symbols = sorted(set(symbols))
+    unique_symbols = sorted(set(symbols))
+    duplicates = len(symbols) - len(unique_symbols)
 
-    if not symbols:
+    print("========== SYMBOL DIAGNOSTICS ==========")
+    print("Total exchangeInfo entries: {}".format(stats["total"]))
+    print("Invalid entries: {}".format(stats["invalid"]))
+    print("Not ending with USDT: {}".format(
+        stats["not_usdt_suffix"]
+    ))
+    print("Quote asset not USDT: {}".format(
+        stats["quote_not_usdt"]
+    ))
+    print("Status not ENABLED: {}".format(
+        stats["status_not_enabled"]
+    ))
+    print("Permissions without SPOT: {}".format(
+        stats["permissions_no_spot"]
+    ))
+    print("Accepted before deduplication: {}".format(
+        stats["accepted"]
+    ))
+    print("Duplicate symbols: {}".format(duplicates))
+    print("Final unique USDT Spot pairs: {}".format(
+        len(unique_symbols)
+    ))
+
+    for reason, items in rejected.items():
+        if items:
+            print("{} examples: {}".format(reason, items))
+
+    print("========================================")
+
+    if not unique_symbols:
         raise ValueError("No active USDT Spot symbols found")
 
-    print("Discovered {} active USDT Spot pairs".format(len(symbols)))
-    return symbols
+    return unique_symbols
 
 
 def fetch_candles(symbol):
