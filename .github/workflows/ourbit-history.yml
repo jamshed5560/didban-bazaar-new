@@ -25,6 +25,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -35,6 +37,7 @@ jobs:
         run: python scripts/fetch_ourbit_history.py
 
       - name: Commit market history
+        shell: bash
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -45,5 +48,27 @@ jobs:
             echo "No market history changes."
           else
             git commit -m "Update all Ourbit market history"
-            git push
+
+            for attempt in 1 2 3; do
+              echo "Push attempt $attempt"
+
+              git fetch origin main
+
+              if ! git rebase origin/main; then
+                echo "ERROR: Rebase conflict detected."
+                git rebase --abort
+                exit 1
+              fi
+
+              if git push origin HEAD:main; then
+                echo "Market history pushed successfully."
+                exit 0
+              fi
+
+              echo "Push attempt $attempt failed. Retrying..."
+              sleep 5
+            done
+
+            echo "ERROR: Could not push market history after 3 attempts."
+            exit 1
           fi
