@@ -7,6 +7,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import fetch_ourbit_history as history
 
@@ -81,6 +82,39 @@ class TestCandleValidation(unittest.TestCase):
         candle = valid_candle()
         del candle["close"]
         self.assertFalse(history.is_valid_candle(candle))
+
+    @patch.object(history, "get_json")
+    def test_fetch_valid_candles(self, mock_get_json):
+        mock_get_json.return_value = [
+            [60000, "100", "110", "90", "105", "10",
+             119999, "1050"]
+        ]
+
+        candles = history.fetch_candles("TESTUSDT")
+
+        self.assertEqual(len(candles), 1)
+        self.assertEqual(candles[0]["time"], 60000)
+
+    @patch.object(history, "get_json")
+    def test_fetch_rejects_malformed_row(self, mock_get_json):
+        mock_get_json.return_value = [
+            [60000, "100", "110", "90", "105", "10",
+             119999, "1050"],
+            [120000, "100"]
+        ]
+
+        with self.assertRaises(ValueError):
+            history.fetch_candles("TESTUSDT")
+
+    @patch.object(history, "get_json")
+    def test_fetch_rejects_invalid_candle(self, mock_get_json):
+        mock_get_json.return_value = [
+            [60000, "100", "80", "90", "105", "10",
+             119999, "1050"]
+        ]
+
+        with self.assertRaises(ValueError):
+            history.fetch_candles("TESTUSDT")
 
 
 class TestHistoryOperations(unittest.TestCase):
