@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: ourbit-market-updates
+  group: ourbit-live-ticker
   cancel-in-progress: false
 
 jobs:
@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -30,6 +32,7 @@ jobs:
         run: python scripts/fetch_ourbit_ticker.py
 
       - name: Commit ticker data
+        shell: bash
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -40,5 +43,27 @@ jobs:
             echo "No ticker changes."
           else
             git commit -m "Update Ourbit live ticker"
-            git push
+
+            for attempt in 1 2 3; do
+              echo "Push attempt $attempt"
+
+              git fetch origin main
+
+              if ! git rebase origin/main; then
+                echo "ERROR: Rebase conflict detected."
+                git rebase --abort
+                exit 1
+              fi
+
+              if git push origin HEAD:main; then
+                echo "Ticker pushed successfully."
+                exit 0
+              fi
+
+              echo "Push attempt $attempt failed. Retrying..."
+              sleep 5
+            done
+
+            echo "ERROR: Could not push ticker after 3 attempts."
+            exit 1
           fi
