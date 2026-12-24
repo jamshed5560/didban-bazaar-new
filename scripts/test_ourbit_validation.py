@@ -211,5 +211,35 @@ class TestHistoryOperations(unittest.TestCase):
         self.assertEqual(saved_candles[1]["time"], 120000)
 
 
+    @patch.object(Path, "replace", side_effect=OSError("Simulated replace failure"))
+    def test_save_history_preserves_old_file_on_replace_failure(
+        self, mock_replace
+    ):
+        output = Path("data/ourbit/TESTUSDT/1m.json")
+        output.parent.mkdir(parents=True)
+
+        original_content = json.dumps({
+            "candles": [valid_candle(60000)]
+        })
+
+        output.write_text(original_content, encoding="utf-8")
+
+        with self.assertRaises(OSError):
+            history.save_history(
+                "TESTUSDT",
+                [valid_candle(120000)]
+            )
+
+        self.assertEqual(
+            output.read_text(encoding="utf-8"),
+            original_content
+        )
+
+        temporary = output.with_name(output.name + ".tmp")
+        self.assertFalse(temporary.exists())
+
+        mock_replace.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
