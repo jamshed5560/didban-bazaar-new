@@ -252,6 +252,7 @@ def is_valid_candle(candle):
         return False
 
 
+
 def fetch_candles(symbol):
     params = urllib.parse.urlencode({
         "symbol": symbol,
@@ -266,9 +267,11 @@ def fetch_candles(symbol):
 
     candles = []
 
-    for row in data:
+    for index, row in enumerate(data):
         if not isinstance(row, list) or len(row) < 6:
-            continue
+            raise ValueError(
+                "Malformed candle row at index {}".format(index)
+            )
 
         try:
             candle = {
@@ -282,17 +285,25 @@ def fetch_candles(symbol):
                 "quoteVolume": float(row[7]) if len(row) > 7 else None
             }
 
-            if is_valid_candle(candle):
-                candles.append(candle)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(
+                "Malformed candle data at index {}: {}".format(
+                    index, exc
+                )
+            )
 
-        except (TypeError, ValueError, OverflowError):
-            continue
+        if not is_valid_candle(candle):
+            raise ValueError(
+                "Invalid candle data at index {}".format(index)
+            )
+
+        candles.append(candle)
 
     if not candles:
         raise ValueError("No valid candles found")
 
     return candles
-    
+
 def load_old_candles(path):
     if not path.exists():
         return []
@@ -427,18 +438,25 @@ def save_history(symbol, new_candles):
 
     output.parent.mkdir(parents=True, exist_ok=True)
 
+   
     temporary = output.with_name(output.name + ".tmp")
 
-    with temporary.open("w", encoding="utf-8") as file:
-        json.dump(
-            payload,
-            file,
-            ensure_ascii=False,
-            separators=(",", ":")
-        )
-        file.write("\n")
+    try:
+        with temporary.open("w", encoding="utf-8") as file:
+            json.dump(
+                payload,
+                file,
+                ensure_ascii=False,
+                separators=(",", ":")
+            )
+            file.write("\n")
 
-    temporary.replace(output)
+        temporary.replace(output)
+
+    finally:
+        if temporary.exists():
+            temporary.unlink()
+
 
     print("Saved {} candles to {}".format(len(candles), output))
     return (
@@ -503,6 +521,11 @@ def main():
 
     if failed:
         print("Failed symbols: {}".format(", ".join(failed)))
+        raise RuntimeError(
+            "{} symbols failed during history update".format(len(failed))
+        )
+
+
 
 if __name__ == "__main__":
     try:
